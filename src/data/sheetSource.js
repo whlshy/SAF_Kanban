@@ -2,6 +2,7 @@ import api from '@/lib/api'
 import { t } from '@/i18n'
 import { parseHistory } from '@/lib/history'
 import { DataError } from './errors'
+import { scriptVersionFromInfo } from '@/lib/scriptVersion'
 import { translateScriptError } from './scriptErrors'
 import { rowsToColumns, rowsToLabels, rowsToTasks, rowsToUsers, taskToScript } from './sheetFormat'
 
@@ -94,6 +95,18 @@ export const createSheetSource = ({ sheetId, scriptId }) => {
         return { status: "missing", records: [] }
       }
       return { status: "error", records: [] }
+    },
+
+    // Which Apps Script version the board runs (see lib/scriptVersion): a
+    // number, or null when it can't be told. Reads only; changes nothing.
+    loadScriptInfo: async () => {
+      if (!scriptId || navigator.onLine === false) return null
+      const response = await api({
+        method: "GET",
+        cmd_url: `https://script.google.com/macros/s/${scriptId}/exec`,
+        data: { action: "info" },
+      }).catch(() => null)
+      return scriptVersionFromInfo(response)
     },
 
     // Creates the task, or updates the one with the same id.

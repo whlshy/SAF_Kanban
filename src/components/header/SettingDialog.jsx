@@ -37,6 +37,7 @@ import {
 import { exportLocalBoard } from './BoardTransfer'
 import { sheetTimeToIso } from '@/lib/createdAt'
 import { hashLabelColor, normalizeLabelDefs, taskLabels } from '@/lib/labels'
+import { ScriptVersionStatus } from '@/components/content/ScriptUpdateNotice'
 
 export const SETTING_FIELDS = [
   { field: "title", labelKey: "field.title" },
@@ -462,8 +463,8 @@ const SettingDialog = ({ closeDialog }) => {
           </>
         ) : (
           shownFields.map(({ field, labelKey, hintKey, autoFocus }) => (
+            <React.Fragment key={field}>
             <TextField
-              key={field}
               label={tHook(labelKey)}
               variant="standard"
               placeholder={field === "title" ? boardPlaceholderTitle(currentBoard) : undefined}
@@ -478,6 +479,11 @@ const SettingDialog = ({ closeDialog }) => {
               fullWidth
               autoFocus={autoFocus}
             />
+            {/* The version of the deployment that is saved, not of an ID being typed. */}
+            {field === "scriptId" && !isLocal && !isGithub && currentBoard?.scriptId && fields.scriptId === currentBoard.scriptId && (
+              <ScriptVersionStatus board={currentBoard} source={initialSource} />
+            )}
+            </React.Fragment>
           ))
         )}
         {isLocal && (
