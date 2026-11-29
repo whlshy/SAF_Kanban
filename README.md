@@ -2,6 +2,10 @@
 
 繁體中文 | [English](README.en.md)
 
+[![Web 版本](https://img.shields.io/github/package-json/v/whlshy/SAF_Kanban?label=Web&color=2563eb)](CHANGELOG.md)
+[![Desktop / CLI 版本](https://img.shields.io/github/v/release/whlshy/SAF_Kanban?filter=desktop-v*&label=Desktop%20%2F%20CLI&color=0f766e)](https://github.com/whlshy/SAF_Kanban/releases/latest)
+[![Apps Script 版本](https://img.shields.io/badge/Apps%20Script-v7-16a34a)](#更新-apps-script)
+
 **不用自架伺服器、資料完全掌握在自己手裡的個人看板。**
 可以直接在瀏覽器使用（資料存在你自己的 Google Sheet），也可以安裝 Windows 桌面版（本機離線讀寫），或直接一行指令安裝純 CLI 版（Windows / macOS / Linux），讓 AI Agent 透過 Skill / CLI / MCP 直接操作本機與 Google Sheet 看板。
 

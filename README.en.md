@@ -2,6 +2,10 @@
 
 [繁體中文](README.md) | English
 
+[![Web version](https://img.shields.io/github/package-json/v/whlshy/SAF_Kanban?label=Web&color=2563eb)](CHANGELOG.en.md)
+[![Desktop / CLI version](https://img.shields.io/github/v/release/whlshy/SAF_Kanban?filter=desktop-v*&label=Desktop%20%2F%20CLI&color=0f766e)](https://github.com/whlshy/SAF_Kanban/releases/latest)
+[![Apps Script version](https://img.shields.io/badge/Apps%20Script-v7-16a34a)](#update-the-apps-script)
+
 **A personal kanban board with no backend to host — your data stays completely in your hands.**
 Use it right in the browser (stored in your own Google Sheet), install the Windows desktop app (local offline files), or install the standalone CLI with one command (Windows / macOS / Linux) so AI agents can manage both local and Google Sheet boards via Skill, CLI, or MCP.
 
