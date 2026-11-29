@@ -402,7 +402,11 @@ pub(crate) fn apply_label_mutations(
     if let Some(add) = add {
         for label in clean_labels(add) {
             let key = label.to_lowercase();
-            if !remove_set.contains(&key) && !combined.iter().any(|existing| existing.to_lowercase() == key) {
+            if !remove_set.contains(&key)
+                && !combined
+                    .iter()
+                    .any(|existing| existing.to_lowercase() == key)
+            {
                 combined.push(label);
             }
         }

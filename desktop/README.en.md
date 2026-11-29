@@ -213,6 +213,7 @@ Default data folder: `%APPDATA%\SAF Kanban` on Windows (`~/.local/share/saf-kanb
 - Binds only to loopback (`127.0.0.1`), never exposed to your LAN or the internet.
 - Every HTTP API and HTTP MCP request requires `Authorization: Bearer <TOKEN>`.
 - Validates `Host` is `127.0.0.1` or `localhost` (preventing DNS rebinding) and rejects cross-origin browser requests.
+- The board page carries a Content-Security-Policy: only the app's own scripts run (its inline ones allowed by a per-page nonce), data goes only to this computer and the services boards use (Google Sheets, Apps Script, the GitHub API), and no other page may frame it.
 - CLI and `mcp` stdio access local files directly without a network token.
 - If a token leaks, click **Generate new token** in **AI / API** to revoke the old one immediately.
 

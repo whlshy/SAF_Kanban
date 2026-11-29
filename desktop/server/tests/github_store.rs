@@ -48,7 +48,12 @@ impl Drop for TempDir {
 fn assert_mode_0600(path: &std::path::Path) {
     use std::os::unix::fs::PermissionsExt;
     let mode = fs::metadata(path).unwrap().permissions().mode() & 0o777;
-    assert_eq!(mode, 0o600, "expected 0600 on {}, got {mode:o}", path.display());
+    assert_eq!(
+        mode,
+        0o600,
+        "expected 0600 on {}, got {mode:o}",
+        path.display()
+    );
 }
 
 #[cfg(not(unix))]
@@ -245,8 +250,7 @@ fn serde_defaults_closed_limit_sort_by_and_api_base_stripping() {
     assert_eq!(minimal.sort_by, "updated");
 
     // closedLimit edge cases: null -> 50, 0 -> 1, -5 -> 1, 999 -> 200, 75 -> 75
-    let null_limit: GithubBoard =
-        serde_json::from_value(json!({ "closedLimit": null })).unwrap();
+    let null_limit: GithubBoard = serde_json::from_value(json!({ "closedLimit": null })).unwrap();
     assert_eq!(normalize_github_board(null_limit).closed_limit, 50);
 
     let zero_limit: GithubBoard = serde_json::from_value(json!({ "closedLimit": 0 })).unwrap();
@@ -307,7 +311,10 @@ fn token_redaction_in_summary_and_debug_output() {
     assert_eq!(with_token.display_title(), "whlshy/SAF_Kanban");
     assert_eq!(
         with_token.status_labels(),
-        vec!["status:in-progress".to_string(), "status:review".to_string()]
+        vec![
+            "status:in-progress".to_string(),
+            "status:review".to_string()
+        ]
     );
 
     let summary_val = serde_json::to_value(with_token.summary()).unwrap();
@@ -610,7 +617,10 @@ fn plain_github_export_strips_pat_and_roundtrips() {
     };
 
     let plain = export_github_json(std::slice::from_ref(&board), None).unwrap();
-    assert!(!plain.contains(secret), "PAT leaked in plain export: {plain}");
+    assert!(
+        !plain.contains(secret),
+        "PAT leaked in plain export: {plain}"
+    );
 
     let raw: Value = serde_json::from_str(&plain).unwrap();
     assert_eq!(raw["app"], "saf-kanban");

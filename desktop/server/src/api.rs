@@ -607,6 +607,28 @@ fn content_type(path: &FsPath) -> &'static str {
 /// Serves a file of the web UI, or the page itself for any other path (the UI
 /// has its own routing). The page gets the API token written into it: only
 /// this computer can load it, and other sites can't read it.
+/// The Content-Security-Policy of the app's page, which carries the API token.
+/// Scripts come from this server only, plus the page's own inline ones (by
+/// `nonce`); requests go to this server and the services boards read and
+/// write; images may come from any https address (Markdown in descriptions);
+/// no other page may frame it. The Referer is left alone: Google checks it
+/// against the Sheets API key's allowed addresses.
+pub fn page_policy(nonce: &str) -> String {
+    [
+        "default-src 'self'".to_string(),
+        format!("script-src 'self' 'nonce-{nonce}'"),
+        "style-src 'self' 'unsafe-inline'".to_string(),
+        "img-src 'self' data: blob: https:".to_string(),
+        "font-src 'self' data:".to_string(),
+        "connect-src 'self' https://sheets.googleapis.com https://script.google.com https://script.googleusercontent.com https://api.github.com".to_string(),
+        "object-src 'none'".to_string(),
+        "base-uri 'self'".to_string(),
+        "form-action 'self'".to_string(),
+        "frame-ancestors 'none'".to_string(),
+    ]
+    .join("; ")
+}
+
 async fn serve_ui(State(state): State<Shared>, uri: Uri) -> Response {
     let Some(ui) = &state.ui else {
         return (
@@ -639,7 +661,17 @@ async fn serve_ui(State(state): State<Shared>, uri: Uri) -> Response {
                 "serverVersion": env!("CARGO_PKG_VERSION"),
                 "canUpdate": state.updater.is_some(),
             });
-            let script = format!("<script>window.__SAF_KANBAN_LOCAL__={settings};</script></head>");
+            // A fresh nonce per page lets its own inline scripts run, and no
+            // script injected into a board's content could.
+            let nonce = uuid::Uuid::new_v4().simple().to_string();
+            let script = format!(
+                "<script nonce=\"{nonce}\">window.__SAF_KANBAN_LOCAL__={settings};</script></head>"
+            );
+            let page = page
+                .replace("<script>", &format!("<script nonce=\"{nonce}\">"))
+                .replacen("</head>", &script, 1);
+            let policy = HeaderValue::from_str(&page_policy(&nonce))
+                .unwrap_or_else(|_| HeaderValue::from_static("default-src 'self'"));
             (
                 [
                     (
@@ -647,8 +679,14 @@ async fn serve_ui(State(state): State<Shared>, uri: Uri) -> Response {
                         HeaderValue::from_static("text/html; charset=utf-8"),
                     ),
                     (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
+                    (header::CONTENT_SECURITY_POLICY, policy),
+                    (header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY")),
+                    (
+                        header::X_CONTENT_TYPE_OPTIONS,
+                        HeaderValue::from_static("nosniff"),
+                    ),
                 ],
-                page.replacen("</head>", &script, 1),
+                page,
             )
                 .into_response()
         }

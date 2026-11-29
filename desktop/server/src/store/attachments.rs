@@ -184,7 +184,11 @@ impl Store {
         })
     }
 
-    pub fn read_attachment(&self, board_id: &str, filename: &str) -> ApiResult<(Vec<u8>, &'static str)> {
+    pub fn read_attachment(
+        &self,
+        board_id: &str,
+        filename: &str,
+    ) -> ApiResult<(Vec<u8>, &'static str)> {
         if !valid_id(board_id) || !valid_attachment_name(filename) {
             return Err(ApiError::attachment_not_found(filename));
         }

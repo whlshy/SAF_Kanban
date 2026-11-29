@@ -613,4 +613,3 @@ async fn labels_work_through_mcp_tools() {
     assert!(!err);
     assert_eq!(after["labels"], json!(["Defect", "Urgent"]));
 }
-

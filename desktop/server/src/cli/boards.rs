@@ -838,7 +838,14 @@ pub(super) fn cmd_import(store: &Store, args: &Args) -> Result<String, Failure> 
 
             let lines: Vec<String> = added
                 .iter()
-                .map(|b| format!("  [{}] {} ({})", text(&b["id"]), text(&b["title"]), text(&b["type"])))
+                .map(|b| {
+                    format!(
+                        "  [{}] {} ({})",
+                        text(&b["id"]),
+                        text(&b["title"]),
+                        text(&b["type"])
+                    )
+                })
                 .collect();
             let kind = if added.iter().all(|b| text(&b["type"]) == "sheet") {
                 "sheets"
@@ -994,8 +1001,8 @@ pub(super) fn cmd_export(store: &Store, args: &Args) -> Result<String, Failure> 
             }
         }
         let total = chosen_sheets.len() + chosen_github.len();
-        let text =
-            export_settings_json(&chosen_sheets, &chosen_github, password).map_err(Failure::Failed)?;
+        let text = export_settings_json(&chosen_sheets, &chosen_github, password)
+            .map_err(Failure::Failed)?;
         let suffix = if password.is_some() { "-encrypted" } else { "" };
         let name = format!("saf-kanban-settings-{}{suffix}.json", today_ymd());
         let summary = format!(

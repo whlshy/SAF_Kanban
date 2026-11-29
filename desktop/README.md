@@ -212,6 +212,7 @@ saf-kanban-cli skill [--install [--target agents|claude|antigravity] | --into �
 - 僅監聽本機回環介面（`127.0.0.1`），不對區域網路或網際網路開放。
 - 所有 HTTP API 與 HTTP MCP 請求均須攜帶 `Authorization: Bearer <權杖>`。
 - 檢查 `Host` 僅允許 `127.0.0.1`／`localhost`（防 DNS rebinding），並拒絕來自其他網站的 `Origin`。
+- 看板畫面帶有 Content-Security-Policy：只執行 App 自己的程式（內嵌程式以每次不同的 nonce 放行），資料只送往本機與看板用到的服務（Google Sheets、Apps Script、GitHub API），也禁止其他網頁用 iframe 嵌入。
 - CLI 與 `mcp` stdio 模式不經網路、直接操作本機檔案，不需權杖。
 - 權杖外洩時可於「AI / API 連線」按「**重新產生權杖**」，舊權杖立即失效。
 

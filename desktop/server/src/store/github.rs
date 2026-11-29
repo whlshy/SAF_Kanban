@@ -42,10 +42,10 @@ pub struct GithubBoardPatch {
 
 impl fmt::Debug for GithubBoardPatch {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let token_view: Option<&str> = self
-            .token
-            .as_deref()
-            .map(|value| if value.is_empty() { "" } else { "<redacted>" });
+        let token_view: Option<&str> =
+            self.token
+                .as_deref()
+                .map(|value| if value.is_empty() { "" } else { "<redacted>" });
         f.debug_struct("GithubBoardPatch")
             .field("title", &self.title)
             .field("owner", &self.owner)

@@ -125,7 +125,11 @@ fn split_label_values(values: &[&str]) -> Vec<String> {
 
 fn collect_github_assignees(args: &Args) -> Vec<String> {
     let mut out = Vec::new();
-    for raw in args.all("assignee").into_iter().chain(args.all("assignees")) {
+    for raw in args
+        .all("assignee")
+        .into_iter()
+        .chain(args.all("assignees"))
+    {
         for part in raw.split(',') {
             let login = part.trim().trim_start_matches('@');
             if !login.is_empty() {
@@ -650,8 +654,8 @@ fn run(args: &Args) -> Result<String, Failure> {
                                 .to_string(),
                         ));
                     }
-                    let views =
-                        github::move_tasks(&gh_board, task_ids, &column).map_err(Failure::Failed)?;
+                    let views = github::move_tasks(&gh_board, task_ids, &column)
+                        .map_err(Failure::Failed)?;
                     if views.len() == 1 {
                         let task = views.into_iter().next().unwrap();
                         shown(task.clone(), format!("Moved {}", task_line(&task, true)))

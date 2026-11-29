@@ -700,10 +700,7 @@ fn labels_work_from_the_cli() {
     );
     assert!(created_board.contains("Labels: Bug (red), Frontend (blue), Docs"));
 
-    let task = json_of(
-        dir,
-        &["add", "Labeled", "Fix crash", "--labels", "Bug,API"],
-    );
+    let task = json_of(dir, &["add", "Labeled", "Fix crash", "--labels", "Bug,API"]);
     let task_id = task["id"].as_str().unwrap().to_string();
     assert_eq!(task["labels"], json!(["Bug", "API"]));
 
@@ -742,7 +739,11 @@ fn labels_work_from_the_cli() {
         None,
     );
     assert_eq!(drop_used.status.code(), Some(1));
-    assert!(err(&drop_used).contains("LABEL_IN_USE"), "{}", err(&drop_used));
+    assert!(
+        err(&drop_used).contains("LABEL_IN_USE"),
+        "{}",
+        err(&drop_used)
+    );
 
     ok(
         dir,
@@ -791,7 +792,11 @@ fn attach_command_and_export_import_preserve_local_images() {
     std::fs::write(&svg_path, "<svg></svg>").unwrap();
     let bad = run_in(dir, &["attach", "Images", svg_path.to_str().unwrap()], None);
     assert_eq!(bad.status.code(), Some(1));
-    assert!(err(&bad).contains("UNSUPPORTED_IMAGE_TYPE"), "{}", err(&bad));
+    assert!(
+        err(&bad).contains("UNSUPPORTED_IMAGE_TYPE"),
+        "{}",
+        err(&bad)
+    );
 
     // Attach image inside a task, export, and import into a second data folder.
     ok(
@@ -805,7 +810,10 @@ fn attach_command_and_export_import_preserve_local_images() {
     );
     let imported = json_of(&dir2.0, &["import", export_path.to_str().unwrap()]);
     let new_board_id = imported["board"]["id"].as_str().unwrap();
-    let restored_file = dir2.0.join("attachments").join(new_board_id).join(&filename);
+    let restored_file = dir2
+        .0
+        .join("attachments")
+        .join(new_board_id)
+        .join(&filename);
     assert_eq!(std::fs::read(&restored_file).unwrap(), png);
 }
-
