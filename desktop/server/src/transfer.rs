@@ -505,10 +505,7 @@ pub fn export_settings_json(
 
 /// Builds a GitHub board settings export JSON string (plain or password-encrypted).
 /// Plain exports always strip Personal Access Tokens.
-pub fn export_github_json(
-    boards: &[GithubBoard],
-    password: Option<&str>,
-) -> Result<String, String> {
+pub fn export_github_json(boards: &[GithubBoard], password: Option<&str>) -> Result<String, String> {
     if boards.is_empty() {
         return Err("There are no GitHub boards to export.".to_string());
     }

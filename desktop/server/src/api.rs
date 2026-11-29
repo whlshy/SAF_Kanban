@@ -604,9 +604,6 @@ fn content_type(path: &FsPath) -> &'static str {
     }
 }
 
-/// Serves a file of the web UI, or the page itself for any other path (the UI
-/// has its own routing). The page gets the API token written into it: only
-/// this computer can load it, and other sites can't read it.
 /// The Content-Security-Policy of the app's page, which carries the API token.
 /// Scripts come from this server only, plus the page's own inline ones (by
 /// `nonce`); requests go to this server and the services boards read and
@@ -629,6 +626,9 @@ pub fn page_policy(nonce: &str) -> String {
     .join("; ")
 }
 
+/// Serves a file of the web UI, or the page itself for any other path (the UI
+/// has its own routing). The page gets the API token written into it: only
+/// this computer can load it, and other sites can't read it.
 async fn serve_ui(State(state): State<Shared>, uri: Uri) -> Response {
     let Some(ui) = &state.ui else {
         return (

@@ -1045,10 +1045,7 @@ async fn labels_on_boards_and_tasks_work_through_the_api() {
         .iter()
         .map(|l| l["name"].as_str().unwrap())
         .collect();
-    assert!(
-        board_label_names.contains(&"Urgent"),
-        "{board_label_names:?}"
-    );
+    assert!(board_label_names.contains(&"Urgent"), "{board_label_names:?}");
 
     // Removing a label still used by a task is rejected with LABEL_IN_USE.
     let (status, in_use_err) = app
@@ -1147,10 +1144,7 @@ async fn attachments_upload_download_export_import_and_trash() {
     let filename = saved["filename"].as_str().unwrap().to_string();
     assert!(filename.ends_with(".png"), "{saved}");
     assert_eq!(saved["mime"], "image/png");
-    assert_eq!(
-        saved["markdown"],
-        format!("![screen shot.png](attachment:{filename})")
-    );
+    assert_eq!(saved["markdown"], format!("![screen shot.png](attachment:{filename})"));
 
     // 2. Identical upload deduplicates to the exact same filename.
     let (status2, raw2) = upload(png.to_vec(), "dup.png").await;
@@ -1159,22 +1153,15 @@ async fn attachments_upload_download_export_import_and_trash() {
     assert_eq!(saved2["filename"], filename);
 
     // 3. Rejects SVG / non-image bytes and oversized payloads.
-    let (bad_status, bad_raw) =
-        upload(b"<svg><script>alert(1)</script></svg>".to_vec(), "x.svg").await;
+    let (bad_status, bad_raw) = upload(b"<svg><script>alert(1)</script></svg>".to_vec(), "x.svg").await;
     let bad_json: Value = serde_json::from_slice(&bad_raw).unwrap();
-    assert_eq!(
-        (bad_status, code(&bad_json)),
-        (StatusCode::BAD_REQUEST, "UNSUPPORTED_IMAGE_TYPE")
-    );
+    assert_eq!((bad_status, code(&bad_json)), (StatusCode::BAD_REQUEST, "UNSUPPORTED_IMAGE_TYPE"));
 
     let mut huge = png.to_vec();
     huge.resize(10 * 1024 * 1024 + 1, 0);
     let (big_status, big_raw) = upload(huge, "huge.png").await;
     let big_json: Value = serde_json::from_slice(&big_raw).unwrap();
-    assert_eq!(
-        (big_status, code(&big_json)),
-        (StatusCode::BAD_REQUEST, "ATTACHMENT_TOO_LARGE")
-    );
+    assert_eq!((big_status, code(&big_json)), (StatusCode::BAD_REQUEST, "ATTACHMENT_TOO_LARGE"));
 
     // 4. GET requires token, serves exact bytes, and blocks traversal.
     let req_no_auth = Request::builder()
@@ -1431,19 +1418,13 @@ async fn github_endpoint_enforces_token_host_and_origin_guards() {
         .send(req(Method::GET, "/api/github", &local, None, None))
         .await;
     let body: Value = serde_json::from_slice(&raw).unwrap();
-    assert_eq!(
-        (st, code(&body)),
-        (StatusCode::UNAUTHORIZED, "UNAUTHORIZED")
-    );
+    assert_eq!((st, code(&body)), (StatusCode::UNAUTHORIZED, "UNAUTHORIZED"));
 
     let (st, raw) = app
         .send(req(Method::PUT, "/api/github", &local, None, None))
         .await;
     let body: Value = serde_json::from_slice(&raw).unwrap();
-    assert_eq!(
-        (st, code(&body)),
-        (StatusCode::UNAUTHORIZED, "UNAUTHORIZED")
-    );
+    assert_eq!((st, code(&body)), (StatusCode::UNAUTHORIZED, "UNAUTHORIZED"));
 
     let (st, raw) = app
         .send(req(
@@ -1455,10 +1436,7 @@ async fn github_endpoint_enforces_token_host_and_origin_guards() {
         ))
         .await;
     let body: Value = serde_json::from_slice(&raw).unwrap();
-    assert_eq!(
-        (st, code(&body)),
-        (StatusCode::UNAUTHORIZED, "UNAUTHORIZED")
-    );
+    assert_eq!((st, code(&body)), (StatusCode::UNAUTHORIZED, "UNAUTHORIZED"));
 
     // ?token=... query param is only permitted on /api/events -> 401 UNAUTHORIZED
     let (st, raw) = app
@@ -1471,10 +1449,7 @@ async fn github_endpoint_enforces_token_host_and_origin_guards() {
         ))
         .await;
     let body: Value = serde_json::from_slice(&raw).unwrap();
-    assert_eq!(
-        (st, code(&body)),
-        (StatusCode::UNAUTHORIZED, "UNAUTHORIZED")
-    );
+    assert_eq!((st, code(&body)), (StatusCode::UNAUTHORIZED, "UNAUTHORIZED"));
 
     // Bad Host or wrong port -> 403 FORBIDDEN_HOST
     let (st, raw) = app

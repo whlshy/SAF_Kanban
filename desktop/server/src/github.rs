@@ -227,11 +227,7 @@ fn classify_error(status: u16, body: &str, rate_remaining: Option<&str>) -> Stri
     let parsed_msg = serde_json::from_str::<Value>(body)
         .ok()
         .and_then(|v| {
-            let base = v
-                .get("message")
-                .and_then(Value::as_str)
-                .unwrap_or("")
-                .trim();
+            let base = v.get("message").and_then(Value::as_str).unwrap_or("").trim();
             let details: Vec<String> = v
                 .get("errors")
                 .and_then(Value::as_array)
@@ -409,10 +405,13 @@ fn find_column_by_name<'a>(columns: &'a [GithubColumn], name: &str) -> Option<&'
     if target.is_empty() {
         return None;
     }
-    columns.iter().find(|col| col.name == target).or_else(|| {
-        let lower = target.to_lowercase();
-        columns.iter().find(|col| col.name.to_lowercase() == lower)
-    })
+    columns
+        .iter()
+        .find(|col| col.name == target)
+        .or_else(|| {
+            let lower = target.to_lowercase();
+            columns.iter().find(|col| col.name.to_lowercase() == lower)
+        })
 }
 
 fn extract_raw_label_names(issue: &RawIssue) -> Vec<String> {
@@ -504,11 +503,7 @@ fn canonical_issue_url(issue: &RawIssue, board: &GithubBoard) -> String {
     )
 }
 
-fn issue_to_task(
-    issue: &RawIssue,
-    columns: &[GithubColumn],
-    board: &GithubBoard,
-) -> Option<GithubTask> {
+fn issue_to_task(issue: &RawIssue, columns: &[GithubColumn], board: &GithubBoard) -> Option<GithubTask> {
     let column = classify_issue_column(issue, columns)?;
     let raw_labels = extract_raw_label_names(issue);
     let visible_labels = strip_status_labels(&raw_labels, columns);
@@ -536,11 +531,7 @@ fn issue_to_task(
     })
 }
 
-fn issue_to_closed(
-    issue: &RawIssue,
-    columns: &[GithubColumn],
-    board: &GithubBoard,
-) -> GithubClosedTask {
+fn issue_to_closed(issue: &RawIssue, columns: &[GithubColumn], board: &GithubBoard) -> GithubClosedTask {
     let raw_labels = extract_raw_label_names(issue);
     let visible_labels = strip_status_labels(&raw_labels, columns);
     let assignees = extract_assignees(issue);
@@ -1089,10 +1080,7 @@ pub fn edit_task(
                         "Label `{label}` is reserved for a board column status and cannot be managed as a regular label (GITHUB_STATUS_LABEL_COLLISION)."
                     ));
                 }
-                if !regular
-                    .iter()
-                    .any(|existing| existing.eq_ignore_ascii_case(label))
-                {
+                if !regular.iter().any(|existing| existing.eq_ignore_ascii_case(label)) {
                     regular.push(label.clone());
                 }
             }

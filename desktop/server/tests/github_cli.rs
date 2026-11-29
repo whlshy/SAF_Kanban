@@ -16,10 +16,7 @@ use std::path::{Path as StdPath, PathBuf};
 struct TempDir(PathBuf);
 impl TempDir {
     fn new() -> std::io::Result<Self> {
-        let dir = std::env::temp_dir().join(format!(
-            "saf-kanban-gh-cli-{}",
-            uuid::Uuid::new_v4().simple()
-        ));
+        let dir = std::env::temp_dir().join(format!("saf-kanban-gh-cli-{}", uuid::Uuid::new_v4().simple()));
         std::fs::create_dir_all(&dir)?;
         Ok(Self(dir))
     }
@@ -165,16 +162,9 @@ async fn get_issue(
     Path((_owner, _repo, number)): Path<(String, String, u64)>,
 ) -> impl IntoResponse {
     let st = mock.inner.lock().unwrap();
-    match st
-        .issues
-        .iter()
-        .find(|i| i["number"].as_u64() == Some(number))
-    {
+    match st.issues.iter().find(|i| i["number"].as_u64() == Some(number)) {
         Some(issue) => (StatusCode::OK, Json(issue.clone())),
-        None => (
-            StatusCode::NOT_FOUND,
-            Json(json!({ "message": "Not Found" })),
-        ),
+        None => (StatusCode::NOT_FOUND, Json(json!({ "message": "Not Found" }))),
     }
 }
 
@@ -251,10 +241,7 @@ async fn patch_issue(
         .iter_mut()
         .find(|i| i["number"].as_u64() == Some(number))
     else {
-        return (
-            StatusCode::NOT_FOUND,
-            Json(json!({ "message": "Not Found" })),
-        );
+        return (StatusCode::NOT_FOUND, Json(json!({ "message": "Not Found" })));
     };
     if let Some(title) = body.get("title") {
         issue["title"] = title.clone();
@@ -353,7 +340,10 @@ async fn patch_label(
             Json(json!({ "message": "Bad credentials" })),
         );
     }
-    let new_name = body["new_name"].as_str().unwrap_or(&old_name).to_string();
+    let new_name = body["new_name"]
+        .as_str()
+        .unwrap_or(&old_name)
+        .to_string();
     let new_color = body["color"].as_str().unwrap_or("2563eb").to_string();
     for (name, color) in &mut st.labels {
         if name.eq_ignore_ascii_case(&old_name) {
@@ -389,8 +379,7 @@ async fn delete_label(
     if !check_auth(&headers, &st.expected_token) {
         return StatusCode::UNAUTHORIZED.into_response();
     }
-    st.labels
-        .retain(|(name, _)| !name.eq_ignore_ascii_case(&target));
+    st.labels.retain(|(name, _)| !name.eq_ignore_ascii_case(&target));
     StatusCode::NO_CONTENT.into_response()
 }
 
@@ -398,19 +387,13 @@ async fn spawn_mock_github() -> (String, MockGithub) {
     let mock = MockGithub::default();
     let app = Router::new()
         .route("/repos/{owner}/{repo}", get(get_repo))
-        .route(
-            "/repos/{owner}/{repo}/issues",
-            get(list_issues).post(create_issue),
-        )
+        .route("/repos/{owner}/{repo}/issues", get(list_issues).post(create_issue))
         .route(
             "/repos/{owner}/{repo}/issues/{number}",
             get(get_issue).patch(patch_issue),
         )
         .route("/repos/{owner}/{repo}/assignees", get(list_assignees))
-        .route(
-            "/repos/{owner}/{repo}/labels",
-            get(list_labels).post(create_label),
-        )
+        .route("/repos/{owner}/{repo}/labels", get(list_labels).post(create_label))
         .route(
             "/repos/{owner}/{repo}/labels/{name}",
             axum::routing::patch(patch_label).delete(delete_label),
@@ -548,30 +531,18 @@ async fn github_cli_end_to_end_crud_redaction_and_export_import() {
     assert_eq!(edited["assignees"], json!(["carol", "bob"]));
 
     // 7. `move` to Done (closes as completed), then back to Todo (reopens)
-    let (ok, out, err) = cli(
-        dir.path(),
-        &api_base,
-        &["move", "Acme Repo", "10", "Done", "--json"],
-    );
+    let (ok, out, err) = cli(dir.path(), &api_base, &["move", "Acme Repo", "10", "Done", "--json"]);
     assert!(ok, "move to Done failed: {err}");
     let moved_done: Value = serde_json::from_str(&out).unwrap();
     assert_eq!(moved_done["column"], "Done");
 
-    let (ok, out, err) = cli(
-        dir.path(),
-        &api_base,
-        &["move", "Acme Repo", "10", "Todo", "--json"],
-    );
+    let (ok, out, err) = cli(dir.path(), &api_base, &["move", "Acme Repo", "10", "Todo", "--json"]);
     assert!(ok, "move to Todo failed: {err}");
     let moved_todo: Value = serde_json::from_str(&out).unwrap();
     assert_eq!(moved_todo["column"], "Todo");
 
     // 8. `delete` closes as not_planned -> appears in `deleted` -> `reopen` puts back in Todo
-    let (ok, out, err) = cli(
-        dir.path(),
-        &api_base,
-        &["delete", "Acme Repo", "10", "--json"],
-    );
+    let (ok, out, err) = cli(dir.path(), &api_base, &["delete", "Acme Repo", "10", "--json"]);
     assert!(ok, "delete failed: {err}");
     let deleted_res: Value = serde_json::from_str(&out).unwrap();
     assert_eq!(deleted_res["stateReason"], "not_planned");
@@ -585,11 +556,7 @@ async fn github_cli_end_to_end_crud_redaction_and_export_import() {
         .iter()
         .any(|item| item["id"] == "10" && item["stateReason"] == "not_planned"));
 
-    let (ok, out, err) = cli(
-        dir.path(),
-        &api_base,
-        &["reopen", "Acme Repo", "10", "--json"],
-    );
+    let (ok, out, err) = cli(dir.path(), &api_base, &["reopen", "Acme Repo", "10", "--json"]);
     assert!(ok, "reopen failed: {err}");
     let reopened: Value = serde_json::from_str(&out).unwrap();
     assert_eq!(reopened["column"], "Todo");
@@ -658,10 +625,7 @@ async fn github_cli_end_to_end_crud_redaction_and_export_import() {
         ],
     );
     assert!(ok, "encrypted import failed: {err}");
-    assert!(
-        !out.contains(secret),
-        "import output must never print token!"
-    );
+    assert!(!out.contains(secret), "import output must never print token!");
     let imported: Value = serde_json::from_str(&out).unwrap();
     assert_eq!(imported["boards"][0]["hasToken"], true);
 

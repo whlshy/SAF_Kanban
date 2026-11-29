@@ -197,11 +197,10 @@ fn sync_mock_board_labels(st: &mut MockSheetState, task_labels: &[String]) {
         if trimmed.is_empty() {
             continue;
         }
-        let exists = st.labels.iter().any(|def| {
-            def["name"]
-                .as_str()
-                .is_some_and(|n| n.eq_ignore_ascii_case(trimmed))
-        });
+        let exists = st
+            .labels
+            .iter()
+            .any(|def| def["name"].as_str().is_some_and(|n| n.eq_ignore_ascii_case(trimmed)));
         if !exists {
             st.labels.push(json!({ "name": trimmed, "color": "blue" }));
         }
@@ -345,7 +344,10 @@ fn run_mock_action(st: &mut MockSheetState, action: &str, payload: &Value) -> Va
             for task in &st.tasks {
                 let mut renamed = Vec::new();
                 for label in parse_mock_labels(&task["labels"]) {
-                    let mapped = renames.get(&label.to_lowercase()).cloned().unwrap_or(label);
+                    let mapped = renames
+                        .get(&label.to_lowercase())
+                        .cloned()
+                        .unwrap_or(label);
                     if !renamed
                         .iter()
                         .any(|cur: &String| cur.eq_ignore_ascii_case(&mapped))
@@ -543,10 +545,7 @@ async fn google_sheet_boards_work_end_to_end_via_apps_script_v5() {
         dir.path(),
         &["add", "V5 Sheet", "Needs v6", "--labels", "Bug"],
     ));
-    assert!(
-        v5_label_err.contains("Apps Script v6"),
-        "got: {v5_label_err}"
-    );
+    assert!(v5_label_err.contains("Apps Script v6"), "got: {v5_label_err}");
     ok(cli(dir.path(), &["delete-board", "V5 Sheet"]));
 
     // v6 script rejects editing board preset labels with a clear v7 prompt.
@@ -558,10 +557,7 @@ async fn google_sheet_boards_work_end_to_end_via_apps_script_v5() {
         dir.path(),
         &["edit-board", "V6 Sheet", "--labels", "Bug:red,CLI:blue"],
     ));
-    assert!(
-        v6_labels_err.contains("Apps Script v7"),
-        "got: {v6_labels_err}"
-    );
+    assert!(v6_labels_err.contains("Apps Script v7"), "got: {v6_labels_err}");
     ok(cli(dir.path(), &["delete-board", "V6 Sheet"]));
 
     // Mismatched sheetId is rejected.

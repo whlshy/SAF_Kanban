@@ -233,7 +233,9 @@ impl Store {
                             let count = board
                                 .tasks
                                 .iter()
-                                .filter(|t| t.labels.iter().any(|l| l.trim().to_lowercase() == key))
+                                .filter(|t| {
+                                    t.labels.iter().any(|l| l.trim().to_lowercase() == key)
+                                })
                                 .count();
                             return Err(ApiError::label_in_use(label, count));
                         }

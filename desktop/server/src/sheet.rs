@@ -792,3 +792,4 @@ pub fn save_labels(
     let body = post_script(board, payload)?;
     Ok(body.get("labels").cloned().unwrap_or_else(|| json!([])))
 }
+
