@@ -50,6 +50,20 @@ test('offline without a copy, or with one too old, the error comes through', asy
   await assert.rejects(withOfflineCopy('old', failing, { store, isOffline: () => true, now: later }), /offline/)
 })
 
+test('an answer that stands for a failure is not kept, and offline gets the copy', async () => {
+  const store = memoryStore()
+  let online = true
+  let answer = { status: 'ready', records: ['deleted task'] }
+  const read = withOfflineCopy('history', async () => answer, { store, isOffline: () => !online, failed: (r) => r.status === 'error' })
+  await read(); await tick()
+  answer = { status: 'error', records: [] }
+  assert.deepEqual(await read(), { status: 'error', records: [] }, 'online, the failure shows')
+  await tick()
+  assert.deepEqual(store.map.get('history').value.records, ['deleted task'], 'and the good copy stays')
+  online = false
+  assert.deepEqual(await read(), { status: 'ready', records: ['deleted task'] })
+})
+
 test('a store that breaks never breaks the read', async () => {
   const broken = { save: () => { throw new Error('quota') }, load: async () => { throw new Error('gone') } }
   const ok = withOfflineCopy('k', async () => 'value', { store: { ...broken, save: async () => { throw new Error('quota') } }, isOffline: () => false })

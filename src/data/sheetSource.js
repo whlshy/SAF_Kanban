@@ -3,6 +3,7 @@ import { t } from '@/i18n'
 import { parseHistory } from '@/lib/history'
 import { DataError } from './errors'
 import { scriptVersionFromInfo } from '@/lib/scriptVersion'
+import { withOfflineCopy } from './offlineCopy'
 import { translateScriptError } from './scriptErrors'
 import { rowsToColumns, rowsToLabels, rowsToTasks, rowsToUsers, taskToScript } from './sheetFormat'
 
@@ -28,7 +29,29 @@ const readRows = async (sheetId, range) => {
   return response.body?.values || []
 }
 
+// Where a Sheet's offline copies are kept (see offlineCopy.js).
+export const sheetCopyPrefix = (sheetId) => `sheet|${sheetId}|`
+
 export const createSheetSource = ({ sheetId, scriptId }) => {
+  // Without a connection the board shows what it loaded last time. On the
+  // website the service worker usually answers first; the desktop app has
+  // none, so there this is what keeps the board readable offline.
+  const kept = (name, load, options) =>
+    (sheetId ? withOfflineCopy(`${sheetCopyPrefix(sheetId)}${name}`, load, options) : load)
+
+  // Optional `labels` sheet ([name, color?]); a missing sheet is normal on
+  // older boards and is an empty list. Not reaching Google throws, so that
+  // offline the copy is used.
+  const keptLabels = kept("labels", async () => {
+    const response = await fetchRange(sheetId, "labels!A:B").catch(() => null)
+    if (response?.ok && !response.body?.error) {
+      return rowsToLabels(response.body?.values || [])
+    }
+    const message = String(response?.body?.error?.message || "")
+    if (response?.status === 400 && /parse range/i.test(message)) return []
+    throw new Error(`Couldn't read the labels sheet (${response?.status ?? "no answer"})`)
+  })
+
   const callScript = async (params) => {
     if (!scriptId) throw new DataError(t("script.missing"))
     if (navigator.onLine === false) throw new DataError(t("offline.cannotWrite"))
@@ -65,22 +88,15 @@ export const createSheetSource = ({ sheetId, scriptId }) => {
     ready: !!sheetId,
     needsNetwork: true,
 
-    loadColumns: async () => rowsToColumns(await readRows(sheetId, "columns!A:B")),
-    loadTasks: async () => rowsToTasks(await readRows(sheetId, "kanban!A:J")),
-    loadUsers: async () => rowsToUsers(await readRows(sheetId, "users!A:B")),
-    // Optional `labels` sheet ([name, color?]); a missing sheet is normal on
-    // older boards and resolves to an empty list without failing.
-    loadLabels: async () => {
-      const response = await fetchRange(sheetId, "labels!A:B").catch(() => null)
-      if (response?.ok && !response.body?.error) {
-        return rowsToLabels(response.body?.values || [])
-      }
-      return []
-    },
+    loadColumns: kept("columns", async () => rowsToColumns(await readRows(sheetId, "columns!A:B"))),
+    loadTasks: kept("tasks", async () => rowsToTasks(await readRows(sheetId, "kanban!A:J"))),
+    loadUsers: kept("users", async () => rowsToUsers(await readRows(sheetId, "users!A:B"))),
+    // Never fails: an unreachable Sheet (online) reads as no labels.
+    loadLabels: () => keptLabels().catch(() => []),
 
     // Deleted tasks, newest first. `missing`: there is no history sheet (an
     // older Apps Script, or nothing deleted yet), which isn't an error.
-    loadHistory: async () => {
+    loadHistory: kept("history", async () => {
       // Raw values so the deletion time comes back as a date serial number (or
       // the text the script wrote) instead of a string in the Sheet's locale.
       const response = await fetchRange(sheetId, "history!A:K", {
@@ -95,7 +111,7 @@ export const createSheetSource = ({ sheetId, scriptId }) => {
         return { status: "missing", records: [] }
       }
       return { status: "error", records: [] }
-    },
+    }, { failed: (result) => result?.status === "error" }),
 
     // Which Apps Script version the board runs (see lib/scriptVersion): a
     // number, or null when it can't be told. Reads only; changes nothing.

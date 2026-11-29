@@ -55,20 +55,29 @@ export const indexedDbStore = {
 const browserOffline = () => globalThis.navigator?.onLine === false
 
 // Wraps a read so a successful answer is kept, and a read that fails while
-// offline gets the kept answer instead (or the original error without one).
-export function withOfflineCopy(key, load, { store = indexedDbStore, isOffline = browserOffline, now = Date.now } = {}) {
+// offline gets the kept answer instead (or its own error or answer without
+// one). `failed` tells answers that stand for a failure, for reads that
+// answer instead of throwing: those are never kept.
+export function withOfflineCopy(key, load, { store = indexedDbStore, isOffline = browserOffline, now = Date.now, failed = () => false } = {}) {
   return async (...args) => {
+    let value
+    let error
     try {
-      const value = await load(...args)
+      value = await load(...args)
+    } catch (thrown) {
+      error = thrown
+    }
+    if (!error && !failed(value)) {
       // Keeping a copy never holds up or breaks the read.
       Promise.resolve(store.save(key, value)).catch(() => {})
       return value
-    } catch (error) {
-      if (!isOffline()) throw error
-      const copy = await Promise.resolve(store.load(key)).catch(() => null)
-      if (!copy || !(now() - copy.savedAt < MAX_AGE_MS)) throw error
-      return copy.value
     }
+    if (isOffline()) {
+      const copy = await Promise.resolve(store.load(key)).catch(() => null)
+      if (copy && now() - copy.savedAt < MAX_AGE_MS) return copy.value
+    }
+    if (error) throw error
+    return value
   }
 }
 

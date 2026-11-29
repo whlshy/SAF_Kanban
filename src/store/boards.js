@@ -7,6 +7,7 @@ import { localAvailable, localRequest, onLocalChange } from '@/data/localApi'
 import { normalizeGithubBoard, normalizeGithubRepoInput } from '@/data/githubFormat'
 import { forgetOfflineCopies } from '@/data/offlineCopy'
 import { offlineCopyPrefix } from '@/data/githubSource'
+import { sheetCopyPrefix } from '@/data/sheetSource'
 
 // Each board is one set of settings pointing at its own backend (Google Sheet,
 // GitHub repository, or local desktop file). Web boards live in localStorage
@@ -457,6 +458,8 @@ export function useBoards() {
       next()
       return undefined
     }
+    // What a Google Sheet board kept for offline use goes with it.
+    if (target?.sheetId) forgetOfflineCopies(sheetCopyPrefix(target.sheetId))
     const promise = persistSheets((prev) => prev.filter((b) => b.id !== id))
     if (!isDesktop && id === DEFAULT_BOARD_ID) writeLegacy(null)
     if (promise) return promise.then(next)
