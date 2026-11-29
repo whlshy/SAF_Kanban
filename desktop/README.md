@@ -135,6 +135,8 @@ saf-kanban-cli edit-board <看板> [--name N] [--columns A,B,C] [--rename 舊=�
                           [--repo owner/repo或網址] [--token PAT | --token-env 變數名]
                           [--closed-limit N] [--sort-by updated|created|number]
 saf-kanban-cli delete-board <看板>        刪除本機看板（移至 trash/），或從清單移除 Google Sheet／GitHub 看板（不動雲端資料）
+saf-kanban-cli deleted-boards             列出已刪除（在 trash/ 裡）的本機看板，新的在前
+saf-kanban-cli restore-board <已刪除的看板> 救回本機看板，連同任務和附件（可用原 ID、名稱或 deleted-boards 的項目指定）
 saf-kanban-cli attach <看板> <圖片檔>     附加圖片到本機看板並回傳 Markdown 語法（支援 PNG/JPEG/WebP/GIF，上限 10 MB）
 saf-kanban-cli import <檔案> [--password 密碼]
                                           匯入網頁／桌面版匯出的設定檔（Google Sheet／GitHub，支援明文與加密檔）或單一本機看板

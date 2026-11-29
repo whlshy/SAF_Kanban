@@ -21,8 +21,8 @@ use crate::{mcp, skill};
 
 use args::{copy_options, parse, parse_limit, read_file_text, Args};
 use boards::{
-    cmd_attach, cmd_delete_board, cmd_edit_board, cmd_export, cmd_import, cmd_new_board,
-    find_board, list_all_boards, BoardRef,
+    cmd_attach, cmd_delete_board, cmd_deleted_boards, cmd_edit_board, cmd_export, cmd_import,
+    cmd_new_board, cmd_restore_board, find_board, list_all_boards, BoardRef,
 };
 use format::{
     filter_board, show_board, show_boards, show_deleted, show_task, show_tasks, task_line, text,
@@ -67,6 +67,9 @@ Usage: saf-kanban-cli <command> [arguments] [--json] [--data-dir DIR]
                      [--repo owner/repo|URL] [--token PAT | --token-env ENV] [--closed-limit N] [--sort-by updated|created|number]
                                   Update a board's settings
   delete-board <board>            Delete a local board, or remove a Google Sheet / GitHub board from the list
+  deleted-boards                  Deleted local boards (kept in the trash folder), newest first
+  restore-board <deleted board>   Bring a deleted local board back with its tasks and attachments
+                                  (<deleted board>: its old id, its name, or an entry from deleted-boards)
   import <file> [--password PWD]  Import exported settings (Sheet/GitHub, plain or encrypted)
                                   or a single local board JSON file
   export [board...] [--sheets] [--github] [--out FILE] [--password PWD]
@@ -783,6 +786,8 @@ fn run(args: &Args) -> Result<String, Failure> {
         "new-board" => cmd_new_board(&store, args)?,
         "edit-board" => cmd_edit_board(&store, args)?,
         "delete-board" => cmd_delete_board(&store, args)?,
+        "deleted-boards" => cmd_deleted_boards(&store, args)?,
+        "restore-board" => cmd_restore_board(&store, args)?,
         "import" => cmd_import(&store, args)?,
         "export" => cmd_export(&store, args)?,
         other => return Err(usage(format!("There is no command `{other}`."))),

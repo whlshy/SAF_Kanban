@@ -135,6 +135,8 @@ saf-kanban-cli edit-board <board> [--name N] [--columns A,B,C] [--rename OLD=NEW
                           [--repo owner/repo|URL] [--token PAT | --token-env VAR]
                           [--closed-limit N] [--sort-by updated|created|number]
 saf-kanban-cli delete-board <board>       Delete a local board (to trash/), or remove a Google Sheet / GitHub board from the list
+saf-kanban-cli deleted-boards             Deleted local boards (in trash/), newest first
+saf-kanban-cli restore-board <deleted>    Bring a deleted local board back with its tasks and attachments (old id, name, or an entry from deleted-boards)
 saf-kanban-cli attach <board> <image-file>
                                           Attach an image to a local board and print its Markdown snippet (PNG/JPEG/WebP/GIF, max 10 MB)
 saf-kanban-cli import <file> [--password PWD]

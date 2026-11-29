@@ -16,7 +16,7 @@ use crate::sheet;
 use crate::store::{
     normalize_closed_limit, normalize_github_columns, normalize_script_id, normalize_sheet_id,
     normalize_sort_by, parse_github_repo, unique_title, GithubBoardPatch, NewBoard,
-    SheetBoardPatch, Store, DEFAULT_SHEET_BOARD_ID,
+    DeletedBoard, SheetBoardPatch, Store, DEFAULT_SHEET_BOARD_ID,
 };
 use crate::transfer::{
     decrypt_import_payload, export_local_board_json, export_settings_json, parse_import_payload,
@@ -1029,4 +1029,90 @@ pub(super) fn cmd_export(store: &Store, args: &Args) -> Result<String, Failure> 
         "encrypted": password.is_some(),
     });
     Ok(shown(value, format!("{summary} to {}", path.display())))
+}
+
+fn api_failure(error: crate::error::ApiError) -> Failure {
+    Failure::Failed(format!("{} ({})", error.message, error.code))
+}
+
+fn deleted_board_line(board: &DeletedBoard) -> String {
+    let count = board.task_count;
+    format!(
+        "[{}] {} · {count} task{} · deleted {}{}",
+        board.entry,
+        board.title,
+        if count == 1 { "" } else { "s" },
+        board.deleted_at,
+        if board.has_attachments { " · with attachments" } else { "" }
+    )
+}
+
+/// `deleted-boards`: local boards in the trash folder, newest first.
+pub(super) fn cmd_deleted_boards(store: &Store, args: &Args) -> Result<String, Failure> {
+    args.expect(&[], &[])?;
+    let boards = store.list_deleted_boards().map_err(api_failure)?;
+    if args.json {
+        return Ok(pretty(&json!(boards)));
+    }
+    if boards.is_empty() {
+        return Ok("No deleted local boards.".to_string());
+    }
+    Ok(boards.iter().map(deleted_board_line).collect::<Vec<_>>().join("\n"))
+}
+
+/// The deleted board a reference names: an entry from `deleted-boards`, else
+/// the latest deletion of a board with that id, else of that exact name (then
+/// ignoring case).
+fn find_deleted_board<'a>(boards: &'a [DeletedBoard], reference: &str) -> Result<&'a DeletedBoard, Failure> {
+    let wanted = reference.trim();
+    let found = boards
+        .iter()
+        .find(|board| board.entry == wanted)
+        .or_else(|| boards.iter().find(|board| board.id == wanted))
+        .or_else(|| boards.iter().find(|board| board.title.trim() == wanted))
+        .or_else(|| {
+            boards
+                .iter()
+                .find(|board| board.title.trim().to_lowercase() == wanted.to_lowercase())
+        });
+    found.ok_or_else(|| {
+        Failure::Failed(if boards.is_empty() {
+            format!("There is no deleted board `{reference}`; the trash has no deleted local boards.")
+        } else {
+            let known: Vec<String> = boards
+                .iter()
+                .map(|board| format!("{} [{}]", board.title, board.entry))
+                .collect();
+            format!(
+                "There is no deleted board `{reference}`. Deleted local boards: {}.",
+                known.join(", ")
+            )
+        })
+    })
+}
+
+/// `restore-board <deleted board>`: brings a deleted local board back.
+pub(super) fn cmd_restore_board(store: &Store, args: &Args) -> Result<String, Failure> {
+    args.expect(&["deleted board"], &[])?;
+    let boards = store.list_deleted_boards().map_err(api_failure)?;
+    let chosen = find_deleted_board(&boards, &args.words[0])?;
+    let restored = store.restore_board(&chosen.entry).map_err(api_failure)?;
+    if args.json {
+        return Ok(pretty(&json!(restored)));
+    }
+    let board = &restored.board;
+    let count = board.task_count;
+    let mut line = format!(
+        "Restored local board [{}] {} with {count} task{}.",
+        board.id,
+        board.title,
+        if count == 1 { "" } else { "s" }
+    );
+    if board.id != restored.original_id {
+        line.push_str(&format!(
+            " Its old id [{}] belongs to another board now, so it got a new one.",
+            restored.original_id
+        ));
+    }
+    Ok(line)
 }
