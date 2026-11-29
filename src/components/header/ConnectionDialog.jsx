@@ -190,19 +190,13 @@ const ConnectionDialog = () => {
       <Typography variant="body2" sx={{ mb: 2 }}>{t("connection.intro")}</Typography>
       {details && (
         <>
-          <Row label={t("connection.dataDir")} value={details.dataDir} />
-          {details.cli && <Row label={t("connection.cli")} value={details.cli} />}
-
-          <Typography variant="subtitle2" sx={{ mt: 3 }}>{t("connection.setup.skill")}</Typography>
+          <Typography variant="subtitle2">{t("connection.setup.skill")}</Typography>
           <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5, mb: 1 }}>
             {t("connection.setup.skill.hint")}
           </Typography>
           <SkillSetup />
-          <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 2 }}>
-            {t("connection.backupNote")}
-          </Typography>
 
-          {/* MCP and the HTTP API, folded away by default. */}
+          {/* Where things are, MCP and the HTTP API: folded away by default. */}
           <Box data-slot="connection-advanced" sx={{ mt: 3, borderTop: 1, borderColor: 'divider', pt: 1.5 }}>
             <Button
               onClick={() => setAdvanced((open) => !open)}
@@ -218,6 +212,11 @@ const ConnectionDialog = () => {
             </Typography>
             <Collapse in={advanced} unmountOnExit>
               <Box id="connection-advanced-body" sx={{ mt: 2 }}>
+                <Row label={t("connection.dataDir")} value={details.dataDir} />
+                {details.cli && <Row label={t("connection.cli")} value={details.cli} />}
+                <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5, mb: 2 }}>
+                  {t("connection.backupNote")}
+                </Typography>
                 <Row label={t("connection.mcpUrl")} value={details.mcpUrl} />
                 <Row label={t("connection.apiUrl")} value={details.apiUrl} />
                 <Row label={t("connection.token")} value={token} shown={showToken ? token : MASK}>
