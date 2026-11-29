@@ -4,18 +4,22 @@ import { atomWithStorage } from 'jotai/utils'
 import { useSearchParams } from 'react-router-dom'
 import { t } from '@/i18n'
 import { localAvailable, localRequest, onLocalChange } from '@/data/localApi'
+import { normalizeGithubBoard, normalizeGithubRepoInput } from '@/data/githubFormat'
 
-// Each board is one set of settings pointing at its own Google Sheet and
-// Apps Script deployment. The list lives in localStorage; which board a tab
-// shows comes from the URL (?board=<id>), so tabs can show different boards.
+// Each board is one set of settings pointing at its own backend (Google Sheet,
+// GitHub repository, or local desktop file). Web boards live in localStorage
+// (`boards` for Sheets, `githubBoards` for GitHub); which board a tab shows
+// comes from the URL (?board=<id>), so tabs can show different boards.
 //
 // In the desktop app there are also local boards (type "local"): the local
-// server keeps them, settings and tasks, as files on this computer. They are
-// listed before the Google Sheet boards.
+// server keeps them, settings and tasks, as files on this computer, and shares
+// Sheet/GitHub board configs via `<data dir>/sheets.json` and `github.json`.
 
 const BOARDS_KEY = "boards"
+const GITHUB_BOARDS_KEY = "githubBoards"
 const LAST_BOARD_KEY = "lastBoardId"
 const SHEETS_MIGRATED_KEY = "sheetsMigratedToDisk"
+const GITHUB_MIGRATED_KEY = "githubMigratedToDisk"
 export const DEFAULT_BOARD_ID = "default"
 export const DEFAULT_TITLE = "SAF Kanban"
 // "Make a copy" link of the template Sheet (tabs and Apps Script ready to deploy).
@@ -71,9 +75,10 @@ const migrateLegacySettings = () => {
 }
 
 export const BOARD_FIELDS = ["title", "sheetId", "scriptId", "userKey", "jiraLink"]
+export const GITHUB_BOARD_FIELDS = ["title", "owner", "repo", "token", "columns", "closedLimit", "sortBy"]
 
-// The Sheet ID and Apps Script Deployment ID fields also accept the full URLs
-// people copy (the Sheet's address bar, the deployment's .../exec URL).
+// The Sheet ID, Apps Script Deployment ID, and GitHub Repo fields also accept
+// full URLs people copy from the browser or git remotes.
 export const normalizeBoardField = (field, value) => {
   if (field === "sheetId") {
     const text = String(value ?? "").trim()
@@ -82,6 +87,15 @@ export const normalizeBoardField = (field, value) => {
   if (field === "scriptId") {
     const text = String(value ?? "").trim()
     return text.match(/\/macros\/s\/([A-Za-z0-9_-]+)\/exec/)?.[1] || text
+  }
+  if (field === "repo") {
+    return normalizeGithubRepoInput(value)
+  }
+  if (field === "owner") {
+    return String(value ?? "").trim().replace(/^@/, "")
+  }
+  if (field === "token") {
+    return String(value ?? "").trim()
   }
   return value
 }
@@ -100,15 +114,18 @@ const createBoard = (id, fields = {}) => ({
 })
 
 const newBoardId = () => crypto.randomUUID().split('-')[0]
+const newGithubBoardId = () => `gh-${newBoardId()}`
 
 migrateLegacySettings()
 
 const boardsAtom = atomWithStorage(BOARDS_KEY, [], undefined, { getOnInit: true })
+const githubBoardsAtom = atomWithStorage(GITHUB_BOARDS_KEY, [], undefined, { getOnInit: true })
 
-// Local boards and shared Google Sheet boards from the desktop server;
+// Local boards, Google Sheet boards, and GitHub boards from the desktop server;
 // null until first loaded in desktop mode.
 const localBoardsAtom = atom(localAvailable() ? null : [])
 const desktopSheetsAtom = atom(localAvailable() ? null : [])
+const desktopGithubAtom = atom(localAvailable() ? null : [])
 
 const toLocalBoard = (info) => ({
   id: info.id,
@@ -127,6 +144,8 @@ const toSheetBoard = (info) => createBoard(info.id, {
   userKey: info.userKey || "",
   jiraLink: info.jiraLink || "",
 })
+
+const toGithubBoard = (info) => normalizeGithubBoard(info)
 
 const reloadLocalBoards = async () => {
   const list = await localRequest("GET", "/boards")
@@ -165,14 +184,53 @@ const saveDesktopSheets = (next) => {
   })
 }
 
+const reloadDesktopGithub = async ({ allowMigration = false } = {}) => {
+  let list = await localRequest("GET", "/github")
+  if (!Array.isArray(list)) list = []
+  // One-time migration: carry over any GitHub boards previously stored only
+  // in the desktop WebView's localStorage into `<data dir>/github.json`.
+  if (allowMigration && !list.length) {
+    try {
+      if (localStorage.getItem(GITHUB_MIGRATED_KEY) !== "1") {
+        const legacy = JSON.parse(localStorage.getItem(GITHUB_BOARDS_KEY) || "[]")
+        if (Array.isArray(legacy) && legacy.length) {
+          list = await localRequest("PUT", "/github", legacy.map(toGithubBoard))
+        }
+        localStorage.setItem(GITHUB_MIGRATED_KEY, "1")
+      }
+    } catch {
+      // Ignore malformed legacy localStorage or transient migration failure
+    }
+  } else if (allowMigration) {
+    try { localStorage.setItem(GITHUB_MIGRATED_KEY, "1") } catch { /* ignore */ }
+  }
+  getDefaultStore().set(desktopGithubAtom, (Array.isArray(list) ? list : []).map(toGithubBoard))
+}
+
+const saveDesktopGithub = (next) => {
+  const normalized = next.map(toGithubBoard)
+  const prev = getDefaultStore().get(desktopGithubAtom)
+  getDefaultStore().set(desktopGithubAtom, normalized)
+  return localRequest("PUT", "/github", normalized).then((saved) => {
+    const mapped = (Array.isArray(saved) ? saved : normalized).map(toGithubBoard)
+    getDefaultStore().set(desktopGithubAtom, mapped)
+    return mapped
+  }).catch((err) => {
+    getDefaultStore().set(desktopGithubAtom, prev)
+    throw err
+  })
+}
+
 if (localAvailable()) {
   reloadLocalBoards().catch(() => getDefaultStore().set(localBoardsAtom, []))
   reloadDesktopSheets({ allowMigration: true }).catch(() => getDefaultStore().set(desktopSheetsAtom, []))
-  // Boards or sheets added, renamed or removed by another window, CLI, or API.
+  reloadDesktopGithub({ allowMigration: true }).catch(() => getDefaultStore().set(desktopGithubAtom, []))
+  // Boards, sheets, or GitHub boards added, renamed or removed by another window, CLI, or API.
   onLocalChange((change) => {
     if (change.kind === "boards") {
       reloadLocalBoards().catch(() => {})
       reloadDesktopSheets().catch(() => {})
+      reloadDesktopGithub().catch(() => {})
     }
   })
 }
@@ -201,16 +259,28 @@ export const uniqueBoardTitle = (title, boards, placeholder) => {
 
 export function useBoards() {
   const [webStored, setWebStored] = useAtom(boardsAtom)
+  const [webGithub, setWebGithub] = useAtom(githubBoardsAtom)
   const localBoards = useAtomValue(localBoardsAtom)
   const desktopSheets = useAtomValue(desktopSheetsAtom)
+  const desktopGithub = useAtomValue(desktopGithubAtom)
   const [searchParams, setSearchParams] = useSearchParams()
   // Read once per mount: syncing it across tabs would switch other tabs' boards.
   const [lastBoardId] = useState(() => localStorage.getItem(LAST_BOARD_KEY))
 
   const isDesktop = localAvailable()
-  const stored = useMemo(() => (isDesktop ? (desktopSheets || []) : webStored), [isDesktop, desktopSheets, webStored])
-  const loading = localBoards === null || (isDesktop && desktopSheets === null)
-  const boards = useMemo(() => [...(localBoards || []), ...stored], [localBoards, stored])
+  const stored = useMemo(
+    () => (isDesktop ? (desktopSheets || []) : (Array.isArray(webStored) ? webStored : [])),
+    [isDesktop, desktopSheets, webStored]
+  )
+  const githubStored = useMemo(
+    () => (isDesktop ? (desktopGithub || []) : (Array.isArray(webGithub) ? webGithub.map(toGithubBoard) : [])),
+    [isDesktop, desktopGithub, webGithub]
+  )
+  const loading = localBoards === null || (isDesktop && (desktopSheets === null || desktopGithub === null))
+  const boards = useMemo(
+    () => [...(localBoards || []), ...stored, ...githubStored],
+    [localBoards, stored, githubStored]
+  )
 
   const persistSheets = useCallback((nextOrUpdater) => {
     if (isDesktop) {
@@ -221,6 +291,20 @@ export function useBoards() {
     setWebStored(nextOrUpdater)
     return undefined
   }, [isDesktop, setWebStored])
+
+  const persistGithub = useCallback((nextOrUpdater) => {
+    if (isDesktop) {
+      const prev = getDefaultStore().get(desktopGithubAtom) || []
+      const next = typeof nextOrUpdater === "function" ? nextOrUpdater(prev) : nextOrUpdater
+      return saveDesktopGithub(next)
+    }
+    setWebGithub((prev) => {
+      const list = Array.isArray(prev) ? prev.map(toGithubBoard) : []
+      const next = typeof nextOrUpdater === "function" ? nextOrUpdater(list) : nextOrUpdater
+      return next.map(toGithubBoard)
+    })
+    return undefined
+  }, [isDesktop, setWebGithub])
 
   const requestedId = searchParams.get("board")
   const currentBoard = useMemo(
@@ -241,10 +325,8 @@ export function useBoards() {
     })
   }, [setSearchParams])
 
-  // A Google Sheet board is saved to `<data dir>/sheets.json` in the desktop
-  // app (or localStorage on the web). A local board (fields.type "local",
-  // optionally with `columns`, `users`, and the `tasks` and `history` of a
-  // board being copied or imported) is created by the local server.
+  // 3-way dispatch: local (desktop server), github (githubBoards / github.json),
+  // and sheet (boards / sheets.json).
   const addBoard = useCallback((fields) => {
     const title = (id) => uniqueBoardTitle(fields.title, boards, boardPlaceholderTitle({ id }))
 
@@ -265,13 +347,29 @@ export function useBoards() {
       })
     }
 
+    if (fields.type === "github") {
+      const id = newGithubBoardId()
+      const normalized = toGithubBoard({ ...normalizeBoardFields(fields), id })
+      const board = { ...normalized, title: title(id) }
+      const promise = persistGithub((prev) => [...prev, board])
+      if (promise) {
+        return promise.then((saved) => {
+          const created = saved.find((b) => b.id === board.id) || board
+          switchBoard(created.id)
+          return created
+        })
+      }
+      switchBoard(board.id)
+      return board
+    }
+
     const id = stored.length ? newBoardId() : DEFAULT_BOARD_ID
     const board = createBoard(id, { ...normalizeBoardFields(fields), title: title(id) })
-    persistSheets([...stored, board])
+    persistSheets((prev) => [...prev, board])
     if (!isDesktop && board.id === DEFAULT_BOARD_ID) writeLegacy(board)
     switchBoard(board.id)
     return board
-  }, [boards, stored, persistSheets, isDesktop, switchBoard])
+  }, [boards, stored, persistSheets, persistGithub, isDesktop, switchBoard])
 
   // With no boards yet, the first edit creates the default board, so a new
   // user fills in the settings exactly as before. For a local board the patch
@@ -286,6 +384,12 @@ export function useBoards() {
       }).then(reloadLocalBoards)
     }
 
+    if (currentBoard?.type === "github") {
+      const normalizedPatch = normalizeBoardFields(patch)
+      const updated = toGithubBoard({ ...currentBoard, ...normalizedPatch, id: currentBoard.id })
+      return persistGithub((prev) => prev.map((b) => (b.id === updated.id ? updated : b)))
+    }
+
     const normalizedPatch = normalizeBoardFields(patch)
     const target = currentBoard || createBoard(DEFAULT_BOARD_ID)
     const updated = { ...target, ...normalizedPatch }
@@ -294,34 +398,66 @@ export function useBoards() {
       : [...prev, updated])
     if (!isDesktop && updated.id === DEFAULT_BOARD_ID) writeLegacy(updated)
     return promise
-  }, [currentBoard, persistSheets, isDesktop])
+  }, [currentBoard, persistSheets, persistGithub, isDesktop])
 
-  // Adds boards (e.g. from an imported file) with fresh ids. If there were no
-  // boards yet, the first one becomes the default board like any first board.
+  // Adds boards (e.g. from an imported file) with fresh ids. Handles mixed
+  // Google Sheet and GitHub boards without ever writing legacy keys for GitHub.
   const importBoards = useCallback((list) => {
-    const added = list.map((fields, i) => createBoard(
-      !stored.length && i === 0 ? DEFAULT_BOARD_ID : newBoardId(),
-      normalizeBoardFields(Object.fromEntries(BOARD_FIELDS.map((f) => [f, fields[f] || ""])))
-    ))
-    persistSheets([...stored, ...added])
-    if (!isDesktop && added[0]?.id === DEFAULT_BOARD_ID) writeLegacy(added[0])
-    return added
-  }, [stored, persistSheets, isDesktop])
+    const addedSheets = []
+    const addedGithub = []
+    const added = []
 
-  // Removing a Google Sheet board only forgets its settings. A local board's
-  // file is moved to the trash folder by the server (a promise, as above).
+    for (const fields of list || []) {
+      if (fields?.type === "github") {
+        const id = newGithubBoardId()
+        const board = toGithubBoard({ ...normalizeBoardFields(fields), id })
+        addedGithub.push(board)
+        added.push(board)
+      } else {
+        const id = !stored.length && addedSheets.length === 0 ? DEFAULT_BOARD_ID : newBoardId()
+        const board = createBoard(
+          id,
+          normalizeBoardFields(Object.fromEntries(BOARD_FIELDS.map((f) => [f, fields?.[f] || ""])))
+        )
+        addedSheets.push(board)
+        added.push(board)
+      }
+    }
+
+    const pending = []
+    if (addedSheets.length) {
+      const p = persistSheets((prev) => [...prev, ...addedSheets])
+      if (p) pending.push(p)
+      if (!isDesktop && addedSheets[0]?.id === DEFAULT_BOARD_ID) writeLegacy(addedSheets[0])
+    }
+    if (addedGithub.length) {
+      const p = persistGithub((prev) => [...prev, ...addedGithub])
+      if (p) pending.push(p)
+    }
+    return pending.length ? Promise.all(pending).then(() => added) : added
+  }, [stored, persistSheets, persistGithub, isDesktop])
+
+  // Removing a Google Sheet or GitHub board only forgets its settings. A local
+  // board's file is moved to the trash folder by the server (a promise, as above).
   const deleteBoard = useCallback((id) => {
+    const target = boards.find((b) => b.id === id)
     const remaining = boards.filter((b) => b.id !== id)
     const next = () => switchBoard(remaining[0]?.id || "")
 
-    if (boards.find((b) => b.id === id)?.type === "local") {
+    if (target?.type === "local") {
       return localRequest("DELETE", `/boards/${id}`).then(reloadLocalBoards).then(next)
     }
-    const promise = persistSheets(stored.filter((b) => b.id !== id))
+    if (target?.type === "github") {
+      const promise = persistGithub((prev) => prev.filter((b) => b.id !== id))
+      if (promise) return promise.then(next)
+      next()
+      return undefined
+    }
+    const promise = persistSheets((prev) => prev.filter((b) => b.id !== id))
     if (!isDesktop && id === DEFAULT_BOARD_ID) writeLegacy(null)
     if (promise) return promise.then(next)
     next()
-  }, [boards, stored, persistSheets, isDesktop, switchBoard])
+  }, [boards, persistSheets, persistGithub, isDesktop, switchBoard])
 
   return { boards, currentBoard, loading, switchBoard, addBoard, updateCurrentBoard, importBoards, deleteBoard }
 }

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { EMPTY_FILTER, UNASSIGNED, UNLABELED, assigneeOptions, isFilterActive, taskMatcher } from './filter.js'
+import { EMPTY_FILTER, UNASSIGNED, UNLABELED, assigneeOptions, isFilterActive, taskAssignees, taskMatcher } from './filter.js'
 
 const tasks = [
   { id: '1', title: 'Fix login page', des: 'Safari only', issueId: 'SAF-12', column: 'Todo', priority: 'high', assignee: 'Amy', labels: ['bug', 'Frontend'] },
@@ -46,4 +46,29 @@ test('assignee, priority and label narrow the search', () => {
 
 test('the assignee choices are the users list plus anyone else with a task', () => {
   assert.deepEqual(assigneeOptions(['Ben', 'Cat'], tasks), ['Ben', 'Cat', 'Amy'])
+})
+
+test('taskAssignees normalizes multi-assignee arrays and falls back to legacy single string without comma splitting', () => {
+  assert.deepEqual(taskAssignees({ assignees: [' alice ', '', null, 'bob', 'alice'] }), ['alice', 'bob'])
+  assert.deepEqual(taskAssignees({ assignees: [], assignee: 'stale' }), [])
+  assert.deepEqual(taskAssignees({ assignee: ' Amy ' }), ['Amy'])
+  assert.deepEqual(taskAssignees({ assignee: 'Doe, Jane' }), ['Doe, Jane'])
+  assert.deepEqual(taskAssignees({ assignee: '   ' }), [])
+  assert.deepEqual(taskAssignees(null), [])
+})
+
+test('taskMatcher and assigneeOptions handle multi-assignee GitHub tasks and comma-containing labels', () => {
+  const ghTasks = [
+    { id: '10', title: 'Sync issues', des: '', issueId: '#10', assignees: ['alice', 'bob'], assignee: 'alice, bob', labels: ['priority: high, urgent'] },
+    { id: '11', title: 'Public mode', des: '', issueId: '#11', assignees: [], assignee: '', labels: ['bug'] },
+    { id: '12', title: 'Solo task', des: '', issueId: '#12', assignees: ['charlie'], assignee: 'charlie', labels: [] },
+  ]
+  const matchIds = (filter) => ghTasks.filter(taskMatcher({ ...EMPTY_FILTER, ...filter })).map((t) => t.id)
+
+  assert.deepEqual(matchIds({ assignee: 'bob' }), ['10'])
+  assert.deepEqual(matchIds({ assignee: UNASSIGNED }), ['11'])
+  assert.deepEqual(matchIds({ query: 'BOB' }), ['10'])
+  assert.deepEqual(matchIds({ label: 'priority: high, urgent' }), ['10'])
+  assert.deepEqual(matchIds({ query: 'urgent' }), ['10'])
+  assert.deepEqual(assigneeOptions(['alice', 'dave'], ghTasks), ['alice', 'dave', 'bob', 'charlie'])
 })

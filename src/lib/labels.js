@@ -58,15 +58,16 @@ export const LABEL_PALETTE = {
 export const LABEL_COLOR_KEYS = Object.keys(LABEL_PALETTE)
 const HASH_COLOR_KEYS = LABEL_COLOR_KEYS.filter((key) => key !== "gray")
 const HEX_COLOR_RE = /^#([0-9a-f]{6})$/i
+const BARE_HEX_RE = /^([0-9a-f]{6})$/i
 
 // Normalizes a label list from either an array or a comma-separated string.
-// Trims whitespace, splits commas, removes empties, and deduplicates
+// Trims whitespace, optionally splits commas, removes empties, and deduplicates
 // case-insensitively while preserving the first-seen casing.
-export function parseLabels(input) {
+export function parseLabels(input, { splitCommas = true } = {}) {
   const raw = Array.isArray(input)
-    ? input.flatMap((item) => String(item ?? "").split(","))
+    ? (splitCommas ? input.flatMap((item) => String(item ?? "").split(",")) : input.map((item) => String(item ?? "")))
     : typeof input === "string"
-      ? input.split(",")
+      ? (splitCommas ? input.split(",") : [input])
       : []
   const result = []
   const seen = new Set()
@@ -81,6 +82,15 @@ export function parseLabels(input) {
   return result
 }
 
+// Normalizes task/record labels: accepts either a task object (`{ labels }`)
+// or a raw label array/string. Splits legacy comma-separated strings (Google
+// Sheets), while preserving commas inside structured label arrays (GitHub).
+export const taskLabels = (input, { allowCommas } = {}) => {
+  const raw = input && typeof input === "object" && !Array.isArray(input) ? input.labels : input
+  const splitCommas = allowCommas !== undefined ? !allowCommas : !Array.isArray(raw)
+  return parseLabels(raw, { splitCommas })
+}
+
 export const formatLabels = (labels) => parseLabels(labels).join(", ")
 
 export function normalizeColorValue(color) {
@@ -92,12 +102,13 @@ export function normalizeColorValue(color) {
 }
 
 // Normalizes board-level label definitions ({ name, color } or plain string).
-export function normalizeLabelDefs(defs = []) {
+export function normalizeLabelDefs(defs = [], { allowCommas = false } = {}) {
   const result = []
   const seen = new Set()
   for (const item of defs || []) {
     const rawName = typeof item === "string" ? item : item?.name
-    const name = String(rawName ?? "").replaceAll(",", " ").trim()
+    const rawText = String(rawName ?? "")
+    const name = (allowCommas ? rawText : rawText.replaceAll(",", " ")).trim()
     if (!name) continue
     const key = name.toLowerCase()
     if (seen.has(key)) continue
@@ -106,6 +117,20 @@ export function normalizeLabelDefs(defs = []) {
     result.push(color ? { name, color } : { name })
   }
   return result
+}
+
+// Converts a palette key ("red"), "#RRGGBB", or bare "RRGGBB" into a lowercase
+// 6-char hex string without "#" (the format required by GitHub's Labels API).
+// Falls back to the deterministic hash color for `fallbackName` (or "blue").
+export function labelColorToHex(color, fallbackName = "") {
+  const clean = String(color ?? "").trim().toLowerCase()
+  if (LABEL_PALETTE[clean]) return LABEL_PALETTE[clean].dot.slice(1)
+  const withHash = HEX_COLOR_RE.exec(clean)
+  if (withHash) return withHash[1]
+  const bare = BARE_HEX_RE.exec(clean)
+  if (bare) return bare[1]
+  const fallbackKey = String(fallbackName ?? "").trim() ? hashLabelColor(fallbackName) : "blue"
+  return LABEL_PALETTE[fallbackKey].dot.slice(1)
 }
 
 // Stable FNV-1a hash mapping any label name to one of the semantic palette keys.
@@ -182,7 +207,7 @@ export function labelOptions(boardLabels = [], tasks = []) {
     push(typeof def === "string" ? def : def?.name)
   }
   for (const task of tasks || []) {
-    for (const label of parseLabels(task?.labels)) {
+    for (const label of taskLabels(task?.labels)) {
       push(label)
     }
   }

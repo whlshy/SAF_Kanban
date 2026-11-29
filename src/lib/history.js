@@ -1,5 +1,6 @@
 import { matchesTerms, searchTerms } from './search.js'
-import { parseLabels } from './labels.js'
+import { parseLabels, taskLabels } from './labels.js'
+import { taskAssignees } from './filter.js'
 
 // Helpers for the history sheet: one deleted task per row, columns A:G as in
 // the kanban sheet, H the deletion time, I creation time (Apps Script v3+),
@@ -66,5 +67,7 @@ export const parseHistory = (values = []) =>
 export const filterHistory = (records, query) => {
   const terms = searchTerms(query)
   if (!terms.length) return records
-  return records.filter((r) => matchesTerms([r.title, r.des, r.issueId, r.column, r.assignee, ...parseLabels(r.labels)], terms))
+  return records.filter((r) =>
+    matchesTerms([r.title, r.des, r.issueId, r.column, ...taskAssignees(r), ...taskLabels(r.labels)], terms)
+  )
 }

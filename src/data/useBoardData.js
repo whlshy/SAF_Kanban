@@ -11,10 +11,26 @@ const retry = (failureCount, error) => !error?.status && failureCount < 3
 // The data source of a board, rebuilt only when the settings it reads change.
 export function useBoardSource(board) {
   const hasBoard = Boolean(board)
-  const { id, type, sheetId, scriptId } = board || {}
+  const { id, type, sheetId, scriptId, owner, repo, token, columns, closedLimit, sortBy } = board || {}
+  const columnsKey = type === "github" ? JSON.stringify(columns || []) : ""
   return React.useMemo(
-    () => createBoardSource(hasBoard ? { id, type, sheetId, scriptId } : null),
-    [hasBoard, id, type, sheetId, scriptId]
+    () => createBoardSource(
+      hasBoard
+        ? (type === "github"
+          ? {
+              id,
+              type,
+              owner,
+              repo,
+              token,
+              columns: columnsKey ? JSON.parse(columnsKey) : undefined,
+              closedLimit,
+              sortBy,
+            }
+          : { id, type, sheetId, scriptId })
+        : null
+    ),
+    [hasBoard, id, type, sheetId, scriptId, owner, repo, token, columnsKey, closedLimit, sortBy]
   )
 }
 
@@ -51,7 +67,10 @@ export function useBoardData(board, { paused = false } = {}) {
     labels: labelsQuery.data || EMPTY,
     // The columns have been asked for and the answer is in (possibly empty).
     columnsLoaded: columnsQuery.isFetched && !columnsQuery.isFetching,
-    tasksLoading: tasksQuery.isFetching,
+    // Only true on initial uncached fetch (isPending && isFetching); background
+    // focus / ETag 304 refetches and paused/disabled queries do not dim cards.
+    tasksLoading: tasksQuery.isLoading,
+    isRefreshing: tasksQuery.isFetching && !tasksQuery.isPending,
     tasksUpdatedAt: tasksQuery.dataUpdatedAt,
     reloadTasks: tasksQuery.refetch,
     reloadLabels: labelsQuery.refetch,
@@ -59,11 +78,12 @@ export function useBoardData(board, { paused = false } = {}) {
 }
 
 // One mutation for every write, so the board can tell that any write is
-// pending: write.mutate({ op: "saveTask" | "moveTask" | "deleteTask", payload }).
+// pending: write.mutate({ op: "saveTask" | "moveTask" | "deleteTask", payload, options }).
 export function useBoardWrite(source) {
   return useMutation({
     // Fail right away when offline instead of waiting for the connection.
     networkMode: "always",
-    mutationFn: ({ op, payload }) => source[op](payload),
+    mutationFn: ({ op, payload, options }) =>
+      options !== undefined ? source[op](payload, options) : source[op](payload),
   })
 }

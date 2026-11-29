@@ -62,29 +62,41 @@ export default function ExportDialog({ closeDialog }) {
         }
         sx={{ mx: 0, py: 0.5, width: '100%', borderBottom: 1, borderColor: 'divider' }}
       />
-      {boards.map((board) => (
-        <FormControlLabel
-          key={board.id}
-          data-testid="export-row"
-          disableTypography
-          control={
-            <Checkbox
-              checked={selected.has(board.id)}
-              onChange={(e) => toggle(board.id, e.target.checked)}
-              inputProps={{ 'aria-label': t("transfer.exportOne", { name: boardTitle(board) }) }}
-            />
-          }
-          label={
-            <Box sx={{ flex: 1, minWidth: 0, py: 0.5 }}>
-              <Typography sx={{ overflowWrap: 'anywhere' }}>{boardTitle(board)}</Typography>
-              <Typography variant="caption" color="text.secondary" component="div" noWrap>
-                {t("transfer.sheetId", { id: board.sheetId || t("transfer.notSet") })}
-              </Typography>
-            </Box>
-          }
-          sx={{ mx: 0, py: 0.5, width: '100%', borderBottom: 1, borderColor: 'divider', opacity: selected.has(board.id) ? 1 : 0.5 }}
-        />
-      ))}
+      {boards.map((board) => {
+        const isGithub = board.type === "github"
+        const subtitle = isGithub
+          ? t("transfer.githubRepo", { repo: board.owner && board.repo ? `${board.owner}/${board.repo}` : t("transfer.notSet") })
+          : t("transfer.sheetId", { id: board.sheetId || t("transfer.notSet") })
+        return (
+          <FormControlLabel
+            key={board.id}
+            data-testid="export-row"
+            disableTypography
+            control={
+              <Checkbox
+                checked={selected.has(board.id)}
+                onChange={(e) => toggle(board.id, e.target.checked)}
+                inputProps={{ 'aria-label': t("transfer.exportOne", { name: boardTitle(board) }) }}
+              />
+            }
+            label={
+              <Box sx={{ flex: 1, minWidth: 0, py: 0.5 }}>
+                <Typography sx={{ overflowWrap: 'anywhere' }}>{boardTitle(board)}</Typography>
+                <Typography variant="caption" color="text.secondary" component="div" noWrap>
+                  {subtitle}
+                </Typography>
+              </Box>
+            }
+            sx={{ mx: 0, py: 0.5, width: '100%', borderBottom: 1, borderColor: 'divider', opacity: selected.has(board.id) ? 1 : 0.5 }}
+          />
+        )
+      })}
+
+      {!encrypt && chosen.some((b) => b.type === "github" && b.token) && (
+        <Typography variant="body2" color="warning.main" data-slot="github-token-strip-warning" sx={{ mt: 1.5 }}>
+          {t("transfer.githubPlainStripWarning")}
+        </Typography>
+      )}
 
       <Box sx={{ mt: 2 }}>
         <FormControlLabel

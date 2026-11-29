@@ -11,6 +11,7 @@ export default function TaskColumn({
   isOverlay,
   disabled,
   locked,
+  readOnly = false,
   boardLabels = [],
   activeLabel = "",
   onLabelClick,
@@ -46,6 +47,7 @@ export default function TaskColumn({
             asHandle={!isOverlay}
             disabled={disabled}
             locked={locked}
+            readOnly={readOnly}
             boardLabels={boardLabels}
             activeLabel={activeLabel}
             onLabelClick={onLabelClick}

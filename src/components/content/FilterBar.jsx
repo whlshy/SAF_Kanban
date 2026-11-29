@@ -8,7 +8,7 @@ import { labelOptions } from '@/lib/labels'
 const fieldClass = "h-8 rounded-md border bg-background text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/40 dark:bg-card dark:[color-scheme:dark]"
 
 // Search box plus assignee, priority, and label filters, shown above the columns.
-export default function FilterBar({ filter, onChange, tasks, users, boardLabels = [], shown }) {
+export default function FilterBar({ filter, onChange, tasks, users, boardLabels = [], shown, showPriority = true }) {
   const t = useT()
   const active = isFilterActive(filter)
   const names = React.useMemo(() => assigneeOptions(users, tasks), [users, tasks])
@@ -55,19 +55,21 @@ export default function FilterBar({ filter, onChange, tasks, users, boardLabels 
         <option value={UNASSIGNED}>{t("task.unassigned")}</option>
         {names.map((name) => <option key={name} value={name}>{name}</option>)}
       </select>
-      <select
-        value={filter.priority}
-        onChange={(e) => onChange({ priority: e.target.value })}
-        aria-label={t("task.priority")}
-        className={`${fieldClass} min-w-0 flex-1 px-2 sm:w-36 sm:flex-none`}
-      >
-        <option value="">{t("filter.anyPriority")}</option>
-        {priorities.map((priority) => (
-          <option key={priority} value={priority}>
-            {PRIORITIES.includes(priority) ? t(`priority.${priority}`) : priority}
-          </option>
-        ))}
-      </select>
+      {showPriority && (
+        <select
+          value={filter.priority}
+          onChange={(e) => onChange({ priority: e.target.value })}
+          aria-label={t("task.priority")}
+          className={`${fieldClass} min-w-0 flex-1 px-2 sm:w-36 sm:flex-none`}
+        >
+          <option value="">{t("filter.anyPriority")}</option>
+          {priorities.map((priority) => (
+            <option key={priority} value={priority}>
+              {PRIORITIES.includes(priority) ? t(`priority.${priority}`) : priority}
+            </option>
+          ))}
+        </select>
+      )}
       <select
         value={filter.label || ""}
         onChange={(e) => onChange({ label: e.target.value })}

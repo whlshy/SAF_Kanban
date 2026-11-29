@@ -1,49 +1,84 @@
 import React, { useState } from 'react'
-import { Box, CircularProgress, DialogContent, IconButton, TextField, Tooltip, Button as MuiButton, Select, MenuItem, FormControl, InputLabel, Typography } from '@mui/material'
-import { AddPhotoAlternateOutlined as UploadImageIcon } from '@mui/icons-material'
+import {
+  Box,
+  Button as MuiButton,
+  CircularProgress,
+  DialogContent,
+  FormControl,
+  IconButton,
+  InputLabel,
+  MenuItem,
+  Select,
+  TextField,
+  Tooltip,
+  Typography,
+} from '@mui/material'
+import { AddPhotoAlternateOutlined as UploadImageIcon, Close as CloseIcon } from '@mui/icons-material'
 import { useAlertStore } from '@/store'
 import { useT } from '@/i18n'
-import { parseLabels } from '@/lib/labels'
-import { message } from '@/lib/notify'
-import { localAvailable, uploadLocalAttachment } from '@/data/localApi'
 import { DialogFooter } from '@/components/elements/dialog/Dialog'
 import MarkdownContent from '@/components/elements/MarkdownContent'
+import { localAvailable, uploadLocalAttachment } from '@/data/localApi'
+import { taskAssignees } from '@/lib/filter'
+import { resolveIssueUrl } from '@/lib/issueUrl'
+import { parseLabels, taskLabels } from '@/lib/labels'
+import { message } from '@/lib/notify'
 import { LabelBadge } from './LabelBadge'
 import { taskTimes } from './taskDialog'
 
 let nextUploadToken = 1
 
 function extractImageFiles(fileList) {
-  return Array.from(fileList || []).filter((file) => (
-    file && (
-      String(file.type || "").startsWith("image/")
-      || /\.(png|jpe?g|webp|gif)$/i.test(file.name || "")
-    )
-  ))
+  return Array.from(fileList || []).filter((file) => file && typeof file.type === "string" && file.type.startsWith("image/"))
 }
 
 function extractClipboardImages(clipboardData) {
   if (!clipboardData) return []
   const fromItems = Array.from(clipboardData.items || [])
-    .filter((item) => item.kind === "file" && String(item.type || "").startsWith("image/"))
+    .filter((item) => item.kind === "file" && item.type.startsWith("image/"))
     .map((item) => item.getAsFile())
     .filter(Boolean)
   if (fromItems.length) return fromItems
   return extractImageFiles(clipboardData.files)
 }
 
+function normalizeAssigneeList(list = []) {
+  const seen = new Set()
+  const out = []
+  for (const item of list || []) {
+    const login = String(item ?? "").trim().replace(/^@/, "")
+    if (!login) continue
+    const key = login.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(login)
+  }
+  return out
+}
+
 export default function EditTask({
-  task = { id: null, title: "", issueId: "", des: "", column: "", priority: "high", assignee: "", labels: [] },
+  task = { id: null, title: "", issueId: "", des: "", column: "", priority: "high", assignee: "", assignees: [], labels: [] },
   users = [],
   boardLabels = [],
   allLabels = [],
+  board = null,
   boardId,
   canUploadImages = false,
+  isGithub = false,
+  showPriority = true,
+  multiAssignee = false,
+  supportsIssueIdEdit = true,
+  hiddenLabels = [],
   onClose, onOk, onDel,
 }) {
-  const [data, setData] = useState(() => ({ ...task, labels: parseLabels(task?.labels) }))
+  const [data, setData] = useState(() => ({
+    ...task,
+    labels: taskLabels(task, { allowCommas: isGithub }),
+    assignees: taskAssignees(task),
+  }))
   const [desTab, setDesTab] = useState("write")
   const [labelInput, setLabelInput] = useState("")
+  const [assigneeInput, setAssigneeInput] = useState("")
   const [loading, setLoading] = useState(false)
   const [uploadingCount, setUploadingCount] = useState(0)
   const [dragOver, setDragOver] = useState(false)
@@ -59,6 +94,11 @@ export default function EditTask({
     moved && <span key="moved" data-slot="task-moved">{t("task.movedAt", { time: moved.full })}</span>,
   ].filter(Boolean)
 
+  const hiddenLabelSet = React.useMemo(
+    () => new Set((hiddenLabels || []).map((name) => String(name ?? "").trim().toLowerCase()).filter(Boolean)),
+    [hiddenLabels]
+  )
+
   const selectedLabels = React.useMemo(() => data?.labels || [], [data?.labels])
   const selectedKeys = React.useMemo(
     () => new Set(selectedLabels.map((l) => l.toLowerCase())),
@@ -73,9 +113,18 @@ export default function EditTask({
     return match || clean
   }
   const addLabelsFromText = (text) => {
-    const incoming = parseLabels(text).map(canonicalize).filter(Boolean)
+    const incoming = parseLabels(text, { splitCommas: !isGithub }).map(canonicalize).filter(Boolean)
     if (!incoming.length) return
-    setData((d) => ({ ...d, labels: parseLabels([...(d.labels || []), ...incoming]) }))
+    const blocked = incoming.find((label) => hiddenLabelSet.has(label.toLowerCase()))
+    if (blocked) {
+      message.warning(t("github.labels.statusCollision", { label: blocked }), 5)
+    }
+    const allowed = incoming.filter((label) => !hiddenLabelSet.has(label.toLowerCase()))
+    if (!allowed.length) return
+    setData((d) => ({
+      ...d,
+      labels: parseLabels([...(d.labels || []), ...allowed], { splitCommas: !isGithub }),
+    }))
   }
   const removeLabel = (name) => {
     const key = name.toLowerCase()
@@ -84,9 +133,43 @@ export default function EditTask({
 
   const query = labelInput.trim().toLowerCase()
   const suggestions = React.useMemo(
-    () => allLabels.filter((name) => !selectedKeys.has(name.toLowerCase()) && (!query || name.toLowerCase().includes(query))),
-    [allLabels, selectedKeys, query]
+    () => allLabels.filter((name) => {
+      const lower = name.toLowerCase()
+      return !selectedKeys.has(lower) && !hiddenLabelSet.has(lower) && (!query || lower.includes(query))
+    }),
+    [allLabels, selectedKeys, hiddenLabelSet, query]
   )
+
+  // Multi-assignee helpers for GitHub boards.
+  const selectedAssignees = React.useMemo(() => normalizeAssigneeList(data?.assignees), [data?.assignees])
+  const selectedAssigneeKeys = React.useMemo(
+    () => new Set(selectedAssignees.map((login) => login.toLowerCase())),
+    [selectedAssignees]
+  )
+  const assigneeQuery = assigneeInput.trim().replace(/^@/, "").toLowerCase()
+  const assigneeSuggestions = React.useMemo(
+    () => (users || []).filter((login) => {
+      const lower = String(login).toLowerCase()
+      return !selectedAssigneeKeys.has(lower) && (!assigneeQuery || lower.includes(assigneeQuery))
+    }),
+    [users, selectedAssigneeKeys, assigneeQuery]
+  )
+  const addAssignee = (raw) => {
+    const clean = String(raw ?? "").trim().replace(/^@/, "")
+    if (!clean) return
+    const match = (users || []).find((u) => u.toLowerCase() === clean.toLowerCase()) || clean
+    setData((d) => {
+      const next = normalizeAssigneeList([...(d.assignees || []), match])
+      return { ...d, assignees: next, assignee: next.join(", ") }
+    })
+  }
+  const removeAssignee = (login) => {
+    const key = login.toLowerCase()
+    setData((d) => {
+      const next = normalizeAssigneeList(d.assignees).filter((item) => item.toLowerCase() !== key)
+      return { ...d, assignees: next, assignee: next.join(", ") }
+    })
+  }
 
   const rememberSelection = (e) => {
     const el = e?.target
@@ -188,21 +271,59 @@ export default function EditTask({
 
   const handleSubmit = () => {
     if (uploadingCount > 0) return
-    const pending = parseLabels(labelInput).map(canonicalize).filter(Boolean)
-    const nextData = pending.length
-      ? { ...data, labels: parseLabels([...(data.labels || []), ...pending]) }
-      : data
-    if (pending.length) {
-      setData(nextData)
+    let nextData = data
+
+    const pendingLabels = parseLabels(labelInput, { splitCommas: !isGithub })
+      .map(canonicalize)
+      .filter((label) => label && !hiddenLabelSet.has(label.toLowerCase()))
+    if (pendingLabels.length) {
+      nextData = {
+        ...nextData,
+        labels: parseLabels([...(nextData.labels || []), ...pendingLabels], { splitCommas: !isGithub }),
+      }
       setLabelInput("")
     }
+
+    if (multiAssignee) {
+      const pendingAssignee = assigneeInput.trim().replace(/^@/, "")
+      const nextAssignees = normalizeAssigneeList([
+        ...(nextData.assignees || []),
+        ...(pendingAssignee ? [pendingAssignee] : []),
+      ])
+      nextData = {
+        ...nextData,
+        assignees: nextAssignees,
+        assignee: nextAssignees.join(", "),
+      }
+      if (pendingAssignee) setAssigneeInput("")
+    }
+
+    if (nextData !== data) setData(nextData)
     setLoading(true)
     onOk(nextData, handleCallback)
   }
 
+  const issueHref = !supportsIssueIdEdit && task?.issueId ? resolveIssueUrl(task, board) : ""
+
   return (
     <>
       <DialogContent sx={{ '& .MuiTextField-root': { mb: 2 } }}>
+        {!supportsIssueIdEdit && task?.issueId && (
+          <div className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
+            {issueHref ? (
+              <a
+                href={issueHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-mono text-blue-600 underline-offset-2 hover:underline dark:text-[#58a6ff]"
+              >
+                {task.issueId}
+              </a>
+            ) : (
+              <span className="font-mono">{task.issueId}</span>
+            )}
+          </div>
+        )}
         <TextField
           label={t("task.title")}
           variant="standard"
@@ -212,14 +333,16 @@ export default function EditTask({
           fullWidth
           autoFocus
         />
-        <TextField
-          label={t("task.jiraId")}
-          variant="standard"
-          defaultValue={data?.issueId || ""}
-          onChange={(e) => setData(d => ({ ...d, issueId: e.target.value }))}
-          disabled={loading}
-          fullWidth
-        />
+        {supportsIssueIdEdit && (
+          <TextField
+            label={t("task.jiraId")}
+            variant="standard"
+            defaultValue={data?.issueId || ""}
+            onChange={(e) => setData(d => ({ ...d, issueId: e.target.value }))}
+            disabled={loading}
+            fullWidth
+          />
+        )}
         <Box
           data-slot="task-description-editor"
           sx={{ mb: 2.5 }}
@@ -354,41 +477,110 @@ export default function EditTask({
             </div>
           )}
         </Box>
-        <FormControl variant="standard" fullWidth sx={{ mb: 2 }}>
-          <InputLabel>{t("task.priority")}</InputLabel>
-          <Select
-            label={t("task.priority")}
-            value={data?.priority || ""}
-            onChange={(e) => setData(d => ({ ...d, priority: e.target.value }))}
-            disabled={loading}
-          >
-            <MenuItem value="high">{t("priority.high")}</MenuItem>
-            <MenuItem value="medium">{t("priority.medium")}</MenuItem>
-            <MenuItem value="low">{t("priority.low")}</MenuItem>
-          </Select>
-        </FormControl>
-        <FormControl variant="standard" fullWidth sx={{ mb: 2.5 }}>
-          <InputLabel shrink>{t("task.assignee")}</InputLabel>
-          <Select
-            label={t("task.assignee")}
-            value={data?.assignee || ""}
-            onChange={(e) => setData(d => ({ ...d, assignee: e.target.value }))}
-            disabled={loading}
-            displayEmpty
-            renderValue={(value) => value || <Box component="span" sx={{ color: 'text.disabled' }}>{t("task.unassigned")}</Box>}
-          >
-            {/* Lets a task go back to nobody, e.g. back in Todo waiting for someone to pick it up. */}
-            <MenuItem value="">
-              <em>{t("task.unassigned")}</em>
-            </MenuItem>
-            {/* Keep a current assignee who is no longer in the users sheet selectable. */}
-            {(data?.assignee && !users.includes(data.assignee) ? [...users, data.assignee] : users).map(name => (
-              <MenuItem key={name} value={name}>
-                {name}
+        {showPriority && (
+          <FormControl variant="standard" fullWidth sx={{ mb: 2 }}>
+            <InputLabel>{t("task.priority")}</InputLabel>
+            <Select
+              label={t("task.priority")}
+              value={data?.priority || ""}
+              onChange={(e) => setData(d => ({ ...d, priority: e.target.value }))}
+              disabled={loading}
+            >
+              <MenuItem value="high">{t("priority.high")}</MenuItem>
+              <MenuItem value="medium">{t("priority.medium")}</MenuItem>
+              <MenuItem value="low">{t("priority.low")}</MenuItem>
+            </Select>
+          </FormControl>
+        )}
+        {multiAssignee ? (
+          <Box data-slot="task-assignees-editor" sx={{ mb: 2.5 }}>
+            <Typography variant="caption" color="text.secondary" component="label" htmlFor="task-assignees-input" sx={{ display: 'block', mb: 0.75 }}>
+              {t("github.task.assignees")}
+            </Typography>
+            <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1.5 focus-within:ring-2 focus-within:ring-ring/40 dark:border-white/15 dark:bg-white/[0.03]">
+              {selectedAssignees.map((login) => (
+                <span
+                  key={login}
+                  data-slot="assignee-chip"
+                  className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/70 px-2 py-0.5 text-xs text-foreground dark:border-white/15 dark:bg-white/10"
+                >
+                  <span>{login}</span>
+                  {!loading && (
+                    <button
+                      type="button"
+                      onClick={() => removeAssignee(login)}
+                      aria-label={t("list.remove")}
+                      className="flex size-3.5 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
+                    >
+                      <CloseIcon sx={{ fontSize: 11 }} />
+                    </button>
+                  )}
+                </span>
+              ))}
+              <input
+                id="task-assignees-input"
+                type="text"
+                value={assigneeInput}
+                disabled={loading}
+                onChange={(e) => setAssigneeInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                    e.preventDefault()
+                    if (assigneeInput.trim()) {
+                      addAssignee(assigneeInput)
+                      setAssigneeInput("")
+                    }
+                  } else if (e.key === "Backspace" && !assigneeInput && selectedAssignees.length) {
+                    removeAssignee(selectedAssignees[selectedAssignees.length - 1])
+                  }
+                }}
+                placeholder={t("github.task.assigneesPlaceholder")}
+                className="min-w-[160px] flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+              />
+            </div>
+            {assigneeSuggestions.length > 0 && (
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                {assigneeSuggestions.map((login) => (
+                  <button
+                    key={login}
+                    type="button"
+                    disabled={loading}
+                    onClick={() => {
+                      addAssignee(login)
+                      setAssigneeInput("")
+                    }}
+                    className="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground dark:border-white/15 dark:bg-white/[0.04] dark:hover:bg-white/10"
+                  >
+                    + {login}
+                  </button>
+                ))}
+              </div>
+            )}
+          </Box>
+        ) : (
+          <FormControl variant="standard" fullWidth sx={{ mb: 2.5 }}>
+            <InputLabel shrink>{t("task.assignee")}</InputLabel>
+            <Select
+              label={t("task.assignee")}
+              value={data?.assignee || ""}
+              onChange={(e) => setData(d => ({ ...d, assignee: e.target.value }))}
+              disabled={loading}
+              displayEmpty
+              renderValue={(value) => value || <Box component="span" sx={{ color: 'text.disabled' }}>{t("task.unassigned")}</Box>}
+            >
+              {/* Lets a task go back to nobody, e.g. back in Todo waiting for someone to pick it up. */}
+              <MenuItem value="">
+                <em>{t("task.unassigned")}</em>
               </MenuItem>
-            ))}
-          </Select>
-        </FormControl>
+              {/* Keep a current assignee who is no longer in the users sheet selectable. */}
+              {(data?.assignee && !users.includes(data.assignee) ? [...users, data.assignee] : users).map(name => (
+                <MenuItem key={name} value={name}>
+                  {name}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+        )}
         <Box data-slot="task-labels-editor" sx={{ mb: 1 }}>
           <Typography variant="caption" color="text.secondary" component="label" htmlFor="task-labels-input" sx={{ display: 'block', mb: 0.75 }}>
             {t("task.labels")}
@@ -410,7 +602,7 @@ export default function EditTask({
               disabled={loading}
               onChange={(e) => {
                 const value = e.target.value
-                if (value.includes(",")) {
+                if (!isGithub && value.includes(",")) {
                   const parts = value.split(",")
                   const tail = parts.pop() ?? ""
                   addLabelsFromText(parts.join(","))
@@ -468,15 +660,15 @@ export default function EditTask({
             color="error"
             onClick={() =>
               setAlert({
-                title: t("task.delete"),
-                content: t("task.deleteConfirm"),
+                title: t(isGithub ? "github.task.close" : "task.delete"),
+                content: t(isGithub ? "github.task.closeConfirm" : "task.deleteConfirm"),
                 handleAgree: (callback) => (callback?.(), setLoading(true), onDel(task?.id, handleCallback))
               })
             }
             disabled={loading}
             sx={{ textTransform: 'none', ml: -1, minWidth: 0 }}
           >
-            {t("task.delete")}
+            {t(isGithub ? "github.task.close" : "task.delete")}
           </MuiButton>
         }
         <MuiButton

@@ -2,7 +2,7 @@ import React, { useLayoutEffect, useRef, useState } from 'react'
 import { Tooltip } from '@mui/material'
 import { Close as CloseIcon } from '@mui/icons-material'
 import { useTheme } from '@/store/theme'
-import { parseLabels, resolveLabelStyle } from '@/lib/labels'
+import { resolveLabelStyle, taskLabels } from '@/lib/labels'
 
 const PILL_GAP = 4
 
@@ -69,7 +69,7 @@ export function LabelBadge({
 // shows as many labels as fit without overflowing, replacing any remaining
 // labels with a `+N` badge (tooltip shows the hidden labels).
 export function CardLabelsRow({ labels, boardLabels = [], activeLabel = "", onLabelClick }) {
-  const items = React.useMemo(() => parseLabels(labels), [labels])
+  const items = React.useMemo(() => taskLabels(labels), [labels])
   const containerRef = useRef(null)
   const itemRefs = useRef([])
   const moreOneRef = useRef(null)

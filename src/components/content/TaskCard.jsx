@@ -6,24 +6,28 @@ import { KanbanItem, KanbanItemHandle } from '@/components/ui/kanban'
 import { useBoards } from '@/store/boards'
 import { useDialogStore } from '@/store'
 import { useT } from '@/i18n'
-import { PRIORITIES } from '@/lib/filter'
-import { parseLabels } from '@/lib/labels'
+import { PRIORITIES, taskAssignees } from '@/lib/filter'
+import { resolveIssueUrl } from '@/lib/issueUrl'
+import { taskLabels as extractTaskLabels } from '@/lib/labels'
 import { markdownToPlainText } from '@/lib/markdown'
 import MarkdownContent from '@/components/elements/MarkdownContent'
 import { CardLabelsRow, LabelBadge } from './LabelBadge'
 import { dialogAtom, taskTimes } from './taskDialog'
 
 // Read-only view of a task: an article-style info line, labels, then the full description.
-export function DescriptionView({ task, jiraLink, boardLabels = [], boardId }) {
+export function DescriptionView({ task, board, jiraLink, boardLabels = [], boardId }) {
   const t = useT()
   const { created, moved } = taskTimes(task)
-  const labels = parseLabels(task?.labels)
+  const isGithub = board?.type === "github"
+  const labels = extractTaskLabels(task, { allowCommas: isGithub })
+  const assignees = taskAssignees(task)
+  const issueHref = resolveIssueUrl(task, board || (jiraLink ? { jiraLink } : null))
   const parts = [
     task.column && <span key="column">{task.column}</span>,
-    task.priority && <PriorityBadge key="priority" priority={task.priority} />,
-    <span key="assignee">{task.assignee || t("task.unassigned")}</span>,
-    task.issueId && (jiraLink
-      ? <a key="issue" href={`${jiraLink}${task.issueId}`} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-[#58a6ff] underline-offset-2 hover:underline">{task.issueId}</a>
+    !isGithub && task.priority && <PriorityBadge key="priority" priority={task.priority} />,
+    <span key="assignee">{assignees.length ? assignees.join(", ") : t("task.unassigned")}</span>,
+    task.issueId && (issueHref
+      ? <a key="issue" href={issueHref} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-[#58a6ff] underline-offset-2 hover:underline">{task.issueId}</a>
       : <span key="issue">{task.issueId}</span>),
     created && <span key="created" data-slot="task-created">{t("task.createdAt", { time: created.full })}</span>,
     moved && <span key="moved" data-slot="task-moved">{t("task.movedAt", { time: moved.full })}</span>,
@@ -73,13 +77,14 @@ export function PriorityBadge({ priority }) {
   )
 }
 
-// `disabled` (a load or save is running) dims the card; `locked` (offline)
-// only stops it from being dragged.
+// `disabled` (a load or save is running) dims the card; `locked` (offline or
+// read-only) only stops it from being dragged.
 export default function TaskCard({
   task,
   asHandle,
   disabled,
   locked,
+  readOnly = false,
   boardLabels = [],
   activeLabel = "",
   onLabelClick,
@@ -92,9 +97,15 @@ export default function TaskCard({
   const title = String(task.title ?? "").trim()
   const { created, moved } = taskTimes(task)
   const currentBoard = useBoards().currentBoard
+  const isGithub = currentBoard?.type === "github"
   const jiraLink = currentBoard?.jiraLink || ""
   const localBoardId = currentBoard?.type === "local" ? currentBoard.id : undefined
-  const taskLabels = React.useMemo(() => parseLabels(task?.labels), [task?.labels])
+  const labels = React.useMemo(
+    () => extractTaskLabels(task, { allowCommas: isGithub }),
+    [task, isGithub]
+  )
+  const assignees = React.useMemo(() => taskAssignees(task), [task])
+  const issueHref = React.useMemo(() => resolveIssueUrl(task, currentBoard), [task, currentBoard])
   const previewDes = React.useMemo(
     () => (task?.des ? (markdownToPlainText(task.des) || task.des) : ""),
     [task?.des]
@@ -115,13 +126,13 @@ export default function TaskCard({
     </div>
   ) : ""
 
-  // Clicking the description shows all of it read-only, instead of editing the task.
+  // Clicking the description (or anywhere on a read-only card) shows all of it read-only.
   const openDescription = (e) => {
-    e.stopPropagation()
+    e?.stopPropagation?.()
     setDefaultDialog({
       title: task.title,
       open: true, fullWidth: true, maxWidth: "md",
-      content: <DescriptionView task={task} jiraLink={jiraLink} boardLabels={boardLabels} boardId={localBoardId} />,
+      content: <DescriptionView task={task} board={currentBoard} jiraLink={jiraLink} boardLabels={boardLabels} boardId={localBoardId} />,
     })
   }
 
@@ -139,7 +150,7 @@ export default function TaskCard({
     >
       <div
         className="rounded-md border bg-card p-3 shadow-xs"
-        onClick={() => setDialog({ open: true, task })}
+        onClick={() => (readOnly ? openDescription() : setDialog({ open: true, task }))}
         onPointerDown={() => { pressed.current = true; setHint(false) }}
         onPointerUp={() => { pressed.current = false }}
         onPointerLeave={() => { pressed.current = false }}
@@ -149,12 +160,12 @@ export default function TaskCard({
             <span className="line-clamp-2 font-medium text-sm">
               {task.title}
             </span>
-            <PriorityBadge priority={task.priority} />
+            {!isGithub && task.priority && <PriorityBadge priority={task.priority} />}
           </div>
 
-          {taskLabels.length > 0 && (
+          {labels.length > 0 && (
             <CardLabelsRow
-              labels={taskLabels}
+              labels={labels}
               boardLabels={boardLabels}
               activeLabel={activeLabel}
               onLabelClick={onLabelClick}
@@ -177,18 +188,30 @@ export default function TaskCard({
             <div className="line-clamp-2 break-words text-muted-foreground text-xs" />
           )}
 
-          <div className="flex items-center justify-between text-muted-foreground text-xs">
-            <div className="flex items-center gap-1">
-              <a target='_blank' rel="noopener noreferrer" href={`${jiraLink}${task.issueId}`} onClick={(e) => e.stopPropagation()}>
-                <span className="line-clamp-1">
-                  {task.issueId}
-                </span>
-              </a>
+          <div className="flex items-center justify-between gap-2 text-muted-foreground text-xs">
+            <div className="flex items-center gap-1 min-w-0">
+              {task.issueId && (issueHref ? (
+                <a
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  href={issueHref}
+                  onClick={(e) => e.stopPropagation()}
+                  className="hover:underline underline-offset-2"
+                >
+                  <span className="line-clamp-1">{task.issueId}</span>
+                </a>
+              ) : (
+                <span className="line-clamp-1">{task.issueId}</span>
+              ))}
             </div>
 
-            {task.assignee && (
-              <span className="text-[10px] tabular-nums whitespace-nowrap">
-                {task.assignee}
+            {assignees.length > 0 && (
+              <span
+                data-slot="task-assignees"
+                title={assignees.join(", ")}
+                className="max-w-[65%] truncate text-[10px] tabular-nums whitespace-nowrap"
+              >
+                {assignees.join(", ")}
               </span>
             )}
           </div>

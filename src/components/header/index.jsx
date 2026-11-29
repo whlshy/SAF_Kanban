@@ -40,6 +40,8 @@ function Header() {
   const filtering = isFilterActive(filter);
 
   const displayTitle = boardTitle(currentBoard);
+  const isGithub = currentBoard?.type === "github";
+  const isReadOnly = isGithub && !currentBoard?.token;
 
   React.useEffect(() => {
     document.title = displayTitle;
@@ -50,7 +52,7 @@ function Header() {
   }, [lang]);
 
   const openHistory = () => setDefaultDialog({
-    title: t("history.title", { name: displayTitle }),
+    title: t(isGithub ? "github.history.title" : "history.title", { name: displayTitle }),
     open: true, fullWidth: true, maxWidth: "md",
     content: <HistoryDialog />
   });
@@ -102,18 +104,36 @@ function Header() {
             open={!!menuAnchor}
             onClose={() => setMenuAnchor(null)}
           >
-            {boards.map((board) => (
-              <MenuItem
-                key={board.id}
-                selected={board.id === currentBoard?.id}
-                onClick={() => (setMenuAnchor(null), switchBoard(board.id))}
-              >
-                <ListItemIcon>
-                  {board.id === currentBoard?.id && <CheckIcon fontSize="small" sx={isDark ? { color: '#58a6ff' } : undefined} />}
-                </ListItemIcon>
-                <ListItemText>{boardTitle(board)}</ListItemText>
-              </MenuItem>
-            ))}
+            {boards.map((board) => {
+              const typeKey = board.type === "local" ? "local" : board.type === "github" ? "github" : "sheet";
+              return (
+                <MenuItem
+                  key={board.id}
+                  selected={board.id === currentBoard?.id}
+                  onClick={() => (setMenuAnchor(null), switchBoard(board.id))}
+                >
+                  <ListItemIcon>
+                    {board.id === currentBoard?.id && <CheckIcon fontSize="small" sx={isDark ? { color: '#58a6ff' } : undefined} />}
+                  </ListItemIcon>
+                  <ListItemText sx={{ mr: 1.5 }}>{boardTitle(board)}</ListItemText>
+                  <Typography
+                    variant="caption"
+                    component="span"
+                    color="text.secondary"
+                    sx={{
+                      fontSize: '0.65rem',
+                      px: 0.75,
+                      py: 0.1,
+                      borderRadius: 1,
+                      border: 1,
+                      borderColor: 'divider',
+                    }}
+                  >
+                    {t(`board.type.badge.${typeKey}`)}
+                  </Typography>
+                </MenuItem>
+              );
+            })}
             {boards.length > 0 && <Divider />}
             <MenuItem onClick={handleAddBoard}>
               <ListItemIcon><AddIcon fontSize="small" /></ListItemIcon>
@@ -203,8 +223,8 @@ function Header() {
               color="inherit"
               size="small"
               onClick={openHistory}
-              aria-label={t("history.open")}
-              title={t("history.open")}
+              aria-label={t(isGithub ? "github.history.open" : "history.open")}
+              title={t(isGithub ? "github.history.open" : "history.open")}
               sx={iconSx}
             >
               <HistoryIcon fontSize="small" />
@@ -219,9 +239,18 @@ function Header() {
           <IconButton color="inherit" size="small" onClick={openSettings} aria-label={t("settings.title")} title={t("settings.title")} sx={iconSx}>
             <SettingsIcon fontSize="small" />
           </IconButton>
-          <IconButton color="inherit" size="small" onClick={() => setDialog({ open: true })} aria-label={t("task.create")} title={t("task.create")} sx={{ flexShrink: 0 }}>
-            <AddIcon fontSize="small" />
-          </IconButton>
+          <span title={isReadOnly ? t("github.readOnlyTooltip") : t("task.create")}>
+            <IconButton
+              color="inherit"
+              size="small"
+              disabled={isReadOnly}
+              onClick={() => setDialog({ open: true })}
+              aria-label={t("task.create")}
+              sx={{ flexShrink: 0 }}
+            >
+              <AddIcon fontSize="small" />
+            </IconButton>
+          </span>
         </Toolbar>
       </AppBar>
     </Box>

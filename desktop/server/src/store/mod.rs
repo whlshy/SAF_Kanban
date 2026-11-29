@@ -13,12 +13,17 @@
 
 mod attachments;
 mod boards;
+mod github;
 mod sheets;
 mod tasks;
 
 pub use attachments::{
     detect_image_type, extract_attachment_refs, mime_for_filename, valid_attachment_name,
     AttachmentInfo, MAX_ATTACHMENT_BYTES,
+};
+pub use github::{
+    new_github_id, normalize_closed_limit, normalize_github_board, normalize_github_columns,
+    normalize_sort_by, parse_github_repo, GithubBoardPatch,
 };
 pub use sheets::{
     normalize_script_id, normalize_sheet_id, unique_title, SheetBoardPatch, DEFAULT_SHEET_BOARD_ID,
@@ -170,6 +175,8 @@ pub struct Store {
     seen: Mutex<Option<HashMap<String, Stamp>>>,
     /// How `sheets.json` looked after this process last saw or wrote it.
     seen_sheets: Mutex<Option<Option<Stamp>>>,
+    /// How `github.json` looked after this process last saw or wrote it.
+    seen_github: Mutex<Option<Option<Stamp>>>,
 }
 
 /// When a file was last changed, and its size.
@@ -514,6 +521,7 @@ impl Store {
             changes,
             seen: Mutex::new(None),
             seen_sheets: Mutex::new(None),
+            seen_github: Mutex::new(None),
         })
     }
 
@@ -606,10 +614,20 @@ impl Store {
         }
     }
 
-    /// Announces the board files (and `sheets.json`) that other programs added,
-    /// changed or removed since the last call, so open windows show the change.
-    /// The first call only takes note of how things are. The app calls this
-    /// every second or so.
+    pub(super) fn remember_github(&self) {
+        let mut seen = self
+            .seen_github
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if seen.is_some() {
+            *seen = Some(stamp(&self.github_path()));
+        }
+    }
+
+    /// Announces the board files (and `sheets.json` / `github.json`) that other
+    /// programs added, changed or removed since the last call, so open windows
+    /// show the change. The first call only takes note of how things are. The
+    /// app calls this every second or so.
     pub fn notice_outside_changes(&self) {
         let (changed, list_changed) = {
             // This process's own writes hold the write lock until `remember`.
@@ -621,6 +639,7 @@ impl Store {
                 return;
             };
             let sheets_now = stamp(&self.sheets_path());
+            let github_now = stamp(&self.github_path());
             let mut seen = self
                 .seen
                 .lock()
@@ -629,9 +648,14 @@ impl Store {
                 .seen_sheets
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let mut seen_github = self
+                .seen_github
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
             let Some(before) = seen.as_ref() else {
                 *seen = Some(now);
                 *seen_sheets = Some(sheets_now);
+                *seen_github = Some(github_now);
                 return;
             };
             let changed: Vec<String> = now
@@ -641,11 +665,13 @@ impl Store {
                 .collect();
             let removed = before.keys().any(|id| !now.contains_key(id));
             let sheets_changed = seen_sheets.as_ref().is_some_and(|prev| *prev != sheets_now);
+            let github_changed = seen_github.as_ref().is_some_and(|prev| *prev != github_now);
             *seen = Some(now);
             *seen_sheets = Some(sheets_now);
+            *seen_github = Some(github_now);
             (
                 changed.clone(),
-                removed || !changed.is_empty() || sheets_changed,
+                removed || !changed.is_empty() || sheets_changed || github_changed,
             )
         };
         for id in &changed {

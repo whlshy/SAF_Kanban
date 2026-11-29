@@ -3,6 +3,10 @@
 //! | Method and path                              | Does                                   |
 //! | -------------------------------------------- | -------------------------------------- |
 //! | GET    /api/info                             | Server name and version                |
+//! | GET    /api/sheets                           | List Google Sheet board settings       |
+//! | PUT    /api/sheets                           | Replace Google Sheet board settings    |
+//! | GET    /api/github                           | List GitHub board settings             |
+//! | PUT    /api/github                           | Replace GitHub board settings          |
 //! | GET    /api/boards                           | List boards                            |
 //! | POST   /api/boards                           | Create a board, optionally with tasks  |
 //! | GET    /api/boards/{board}                   | One board (columns, users)             |
@@ -48,7 +52,7 @@ use tokio_stream::{Stream, StreamExt};
 
 use crate::error::{ApiError, ApiResult};
 use crate::mcp;
-use crate::model::{Board, BoardInfo, DeletedTask, SheetBoard, Task};
+use crate::model::{Board, BoardInfo, DeletedTask, GithubBoard, SheetBoard, Task};
 use crate::store::{
     AttachmentInfo, BoardPatch, ExportedBoard, MoveInput, NewBoard, RestoreInput, Store, TaskInput,
     TaskQuery,
@@ -73,6 +77,7 @@ pub fn router(state: Shared) -> Router {
     let api = Router::new()
         .route("/info", get(info))
         .route("/sheets", get(list_sheets).put(replace_sheets))
+        .route("/github", get(list_github).put(replace_github))
         .route("/boards", get(list_boards).post(create_board))
         .route(
             "/boards/{board}",
@@ -360,6 +365,19 @@ async fn replace_sheets(
     Json(boards): Json<Vec<SheetBoard>>,
 ) -> ApiResult<Json<Vec<SheetBoard>>> {
     state.store.replace_sheets(boards).map(Json)
+}
+
+// ---- github ----
+
+async fn list_github(State(state): State<Shared>) -> ApiResult<Json<Vec<GithubBoard>>> {
+    state.store.list_github().map(Json)
+}
+
+async fn replace_github(
+    State(state): State<Shared>,
+    Json(boards): Json<Vec<GithubBoard>>,
+) -> ApiResult<Json<Vec<GithubBoard>>> {
+    state.store.replace_github(boards).map(Json)
 }
 
 // ---- boards ----

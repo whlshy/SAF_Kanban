@@ -84,7 +84,15 @@ export function ImportDialog({ incoming, closeDialog }) {
     [boards]
   )
   const existingBySheet = React.useMemo(
-    () => new Map(boards.filter((b) => b.sheetId).map((b) => [b.sheetId, b])),
+    () => new Map(boards.filter((b) => b.type !== "github" && b.sheetId).map((b) => [b.sheetId, b])),
+    [boards]
+  )
+  const existingByRepo = React.useMemo(
+    () => new Map(
+      boards
+        .filter((b) => b.type === "github" && b.owner && b.repo)
+        .map((b) => [`${b.owner}/${b.repo}`.toLowerCase(), b])
+    ),
     [boards]
   )
 
@@ -95,8 +103,15 @@ export function ImportDialog({ incoming, closeDialog }) {
     if (!name) error = t("transfer.nameRequired")
     else if (existingByName.has(name)) error = t("transfer.nameExists")
     else if (rows.some((r) => r.selected && r.key !== row.key && r.name.trim() === name)) error = t("transfer.nameDuplicate")
-    const sameSheet = existingBySheet.get(row.board.sheetId)
-    const note = sameSheet ? t("transfer.sameSheet", { name: boardTitle(sameSheet) }) : ""
+    let note = ""
+    if (row.board.type === "github") {
+      const repoKey = row.board.owner && row.board.repo ? `${row.board.owner}/${row.board.repo}`.toLowerCase() : ""
+      const sameRepo = repoKey ? existingByRepo.get(repoKey) : null
+      if (sameRepo) note = t("transfer.sameGithubRepo", { name: boardTitle(sameRepo) })
+    } else {
+      const sameSheet = existingBySheet.get(row.board.sheetId)
+      if (sameSheet) note = t("transfer.sameSheet", { name: boardTitle(sameSheet) })
+    }
     return { ...row, status: error ? "conflict" : "new", error, note }
   })
 
@@ -118,41 +133,47 @@ export function ImportDialog({ incoming, closeDialog }) {
       </Typography>
 
       <Box className="flex flex-col gap-1">
-        {checked.map((row) => (
-          <Box
-            key={row.key}
-            data-testid="import-row"
-            className="flex items-start gap-2"
-            sx={{ py: 1, borderBottom: 1, borderColor: 'divider', opacity: row.selected ? 1 : 0.5 }}
-          >
-            <Checkbox
-              checked={row.selected}
-              onChange={(e) => update(row.key, { selected: e.target.checked })}
-              inputProps={{ 'aria-label': t("transfer.importOne", { name: row.name }) }}
-              sx={{ mt: 0.5 }}
-            />
-            <Box sx={{ flex: 1, minWidth: 0 }}>
-              <TextField
-                variant="standard"
-                label={t("field.title")}
-                value={row.name}
-                disabled={!row.selected}
-                onChange={(e) => update(row.key, { name: e.target.value })}
-                error={row.status === "conflict"}
-                helperText={row.error || row.note || " "}
-                fullWidth
+        {checked.map((row) => {
+          const isGithub = row.board.type === "github"
+          const subtitle = isGithub
+            ? t("transfer.githubRepo", { repo: row.board.owner && row.board.repo ? `${row.board.owner}/${row.board.repo}` : t("transfer.notSet") })
+            : t("transfer.sheetId", { id: row.board.sheetId || t("transfer.notSet") })
+          return (
+            <Box
+              key={row.key}
+              data-testid="import-row"
+              className="flex items-start gap-2"
+              sx={{ py: 1, borderBottom: 1, borderColor: 'divider', opacity: row.selected ? 1 : 0.5 }}
+            >
+              <Checkbox
+                checked={row.selected}
+                onChange={(e) => update(row.key, { selected: e.target.checked })}
+                inputProps={{ 'aria-label': t("transfer.importOne", { name: row.name }) }}
+                sx={{ mt: 0.5 }}
               />
-              <Typography variant="caption" color="text.secondary" component="div" noWrap>
-                {t("transfer.sheetId", { id: row.board.sheetId || t("transfer.notSet") })}
-              </Typography>
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <TextField
+                  variant="standard"
+                  label={t("field.title")}
+                  value={row.name}
+                  disabled={!row.selected}
+                  onChange={(e) => update(row.key, { name: e.target.value })}
+                  error={row.status === "conflict"}
+                  helperText={row.error || row.note || " "}
+                  fullWidth
+                />
+                <Typography variant="caption" color="text.secondary" component="div" noWrap>
+                  {subtitle}
+                </Typography>
+              </Box>
+              <Box sx={{ width: 88, textAlign: 'right', mt: 2 }}>
+                {row.status === "new" && <Chip size="small" color="success" variant="outlined" label={t("transfer.status.new")} />}
+                {row.status === "conflict" && <Chip size="small" color="error" variant="outlined" label={t("transfer.status.conflict")} />}
+                {row.status === "skip" && <Chip size="small" variant="outlined" label={t("transfer.status.skip")} />}
+              </Box>
             </Box>
-            <Box sx={{ width: 88, textAlign: 'right', mt: 2 }}>
-              {row.status === "new" && <Chip size="small" color="success" variant="outlined" label={t("transfer.status.new")} />}
-              {row.status === "conflict" && <Chip size="small" color="error" variant="outlined" label={t("transfer.status.conflict")} />}
-              {row.status === "skip" && <Chip size="small" variant="outlined" label={t("transfer.status.skip")} />}
-            </Box>
-          </Box>
-        ))}
+          )
+        })}
       </Box>
 
       <DialogFooter>

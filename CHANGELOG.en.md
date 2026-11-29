@@ -16,6 +16,20 @@ Website changes take effect as soon as they're released. The Apps Script has to 
 | v2 | 1.5.0 | Keeps deleted tasks in the `history` sheet; checks it's connected to the board's Sheet before writing; returns error codes and its version; adds `action=info` |
 | v1 | 1.0.0 | The script embedded in the README before 1.5.0 |
 
+## 1.25.0 and desktop app / CLI 0.10.0 — 2026-11-29
+
+Desktop app 0.5.0+ can update directly from inside the app, or download from [Releases](https://github.com/whlshy/SAF_Kanban/releases); the standalone CLI can be upgraded with the one-line install script. Data format is 100% backwards-compatible — **no Apps Script update needed**.
+
+### Added
+
+- **Standalone GitHub Issues boards (Web, Desktop App, and CLI)**:
+  - **Direct GitHub REST API v3 integration**: create dedicated GitHub boards by pasting `owner/repo` or a repository URL; authenticate with a Fine-grained Personal Access Token (`Issues: Read & write`, `Metadata: Read-only`) for full read/write with ETag / `304` caching, or leave the token blank to browse public repositories in **Read-Only mode** (with a read-only banner and create/edit/drag actions locked).
+  - **Status-label column mapping**: defaults to `Todo` (open issues without status labels), `In Progress` (`status:in-progress`), `In Review` (`status:review`), and `Done` (closed issues with `state_reason !== "not_planned"`), all customizable in Settings along with `closedLimit` (1–200, default 50) and intra-column sort order (`updated` / `created` / `number`). Pull Requests are automatically filtered out; dragging across columns updates status labels and open/closed state while disabling manual intra-column reordering.
+  - **Native GitHub Labels & multi-select Assignees (Priority hidden)**: hides `Priority` across GitHub boards in favor of native GitHub Labels with `#RRGGBB` hex color sync (column status labels stay hidden on cards and pickers; Settings supports repo Label CRUD with status-label collision and in-use delete protection); supports multiple assignees per issue and clickable `#123` links straight to GitHub.
+  - **Close (`not_planned`) & Closed Issues history**: deleting a task closes the issue with `state_reason: "not_planned"` and removes it from the board; the Closed Issues history dialog lists closed issues with `completed` / `not_planned` badges and one-click **Reopen** (`reopened`).
+  - **Shared Desktop `github.json` & full `saf-kanban-cli` support**: desktop stores GitHub board configs in `<data dir>/github.json` (`0600` on Unix, exposed via `GET/PUT /api/github`) synced live with the CLI. The CLI supports `boards`, `board`, `tasks`, `task`, `add`, `edit`, `move`, `delete` (`close`), `deleted`, `restore` (`reopen`), `new-board --repo --token/--token-env`, `edit-board`, `delete-board`, `import`, and `export --github`, including `--assignees` / `--add-assignee` / `--remove-assignee`.
+  - **Strict PAT redaction & safe transfer**: CLI plain and `--json` outputs never print PATs; plain exports across Web, Desktop, and CLI automatically strip PATs with a warning while password-encrypted (AES-GCM) exports preserve them. Embedded AI `SKILL.md` and bilingual docs updated accordingly.
+
 ## 1.24.0 and desktop app / CLI 0.9.0 — 2026-11-28
 
 Desktop app 0.5.0+ can update directly from inside the app, or download from [Releases](https://github.com/whlshy/SAF_Kanban/releases); the standalone CLI can be upgraded with the one-line install script. Data format is 100% backwards-compatible — **no Apps Script update needed**.
