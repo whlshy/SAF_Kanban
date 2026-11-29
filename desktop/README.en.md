@@ -2,7 +2,7 @@
 
 [繁體中文](README.md) | English
 
-Run SAF Kanban directly on your computer: local boards are stored as JSON files with full offline read/write, and Google Sheet board settings are shared in the same data folder (via Apps Script v5+). Choose either the Windows desktop app (GUI + CLI + MCP + HTTP API) or the cross-platform standalone CLI (Windows / macOS / Linux).
+Run SAF Kanban directly on your computer: local boards are stored as JSON files with full offline read/write, and Google Sheet (Apps Script v5+) and GitHub Issues board settings are shared in the same data folder. Choose either the Windows desktop app (GUI + CLI + MCP + HTTP API) or the cross-platform standalone CLI (Windows / macOS / Linux).
 
 **[Download Desktop App & CLI](https://github.com/whlshy/SAF_Kanban/releases)** ｜ **[Back to Main README](../README.en.md)** ｜ **[Changelog](../CHANGELOG.en.md)**
 
@@ -38,7 +38,7 @@ Everything works like the web app, plus desktop-specific features:
 - **In-app update check & install (`0.5.0+`)**: automatically checks GitHub Releases 5 seconds after startup and every 6 hours (silently skipped when offline). When a new version is found, click **Update now** on the banner to download, verify the minisign signature, and install via Windows NSIS `passive` mode with automatic restart — your boards remain untouched. You can also trigger **Check for updates** from the tray menu or the top-left board menu.
 - **Automatic AI skill refresh**: on startup after an update, any previously installed AI skill is refreshed automatically (no files are created where you haven't installed it).
 - **External links & port**: external links open in your default browser. The local server listens on port `41952` by default and picks a free port if taken (check the active address in **AI / API** at the top right).
-- **Google Sheet boards synced with CLI**: the desktop app stores its Google Sheet board list in `<data dir>/sheets.json` (in the same folder as local boards), shared directly with the CLI so changes on either side appear within a second.
+- **Google Sheet & GitHub Issues boards synced with CLI**: the desktop app stores its Google Sheet and GitHub Issues board lists in `<data dir>/sheets.json` and `<data dir>/github.json` (`0600` on Unix), shared directly with the CLI so changes on either side appear within a second.
 - **Local board image attachments**: while editing descriptions on a local board, paste from clipboard, drag and drop, or click **Insert image** to attach PNG / JPEG / WebP / GIF files (up to 10 MB each). Images are deduplicated by content hash on disk, inserted as `![alt](attachment:...)`, and open in a zoomable lightbox when clicked.
 
 ### Standalone CLI (Windows / macOS / Linux)
@@ -59,7 +59,7 @@ If you don't need the desktop GUI, install the standalone `saf-kanban-cli` binar
   - Windows: `$env:SAF_KANBAN_UNINSTALL=1; irm https://whlshy.github.io/SAF_Kanban/install.ps1 | iex`
   - macOS / Linux: `curl -fsSL https://whlshy.github.io/SAF_Kanban/install.sh | sh -s -- --uninstall`
 - **Skip PATH edits**: set `$env:SAF_KANBAN_NO_PATH=1` on Windows, or pass `-s -- --no-path` on macOS/Linux. Platform archives are also available directly on [Releases](https://github.com/whlshy/SAF_Kanban/releases).
-- **Coexistence with the desktop app**: both share the exact same data folder (`%APPDATA%\SAF Kanban` / `~/.local/share/saf-kanban`), so boards created or imported via the CLI appear automatically if you install the desktop app later.
+- **Coexistence with the desktop app**: both share the exact same data folder (`%APPDATA%\SAF Kanban` / `~/.local/share/saf-kanban`), so local, Google Sheet, and GitHub Issues boards created or imported via the CLI appear automatically if you install the desktop app later.
 
 ---
 
@@ -96,49 +96,58 @@ Supports three standard global locations (install individually or all at once in
 - For other agents, run `saf-kanban-cli skill --into <skills folder>` or save the output of `saf-kanban-cli skill`.
 - Updating the desktop app refreshes installed skills automatically on startup; if you move the app binary to another path, reinstall once (**AI / API** will show "Update needed").
 
-The CLI works on both **local boards** and **Google Sheet boards (requires Apps Script v5+)**:
+The CLI works on **local boards**, **Google Sheet boards (requires Apps Script v5+)**, and **GitHub Issues boards**:
 
 ```text
 saf-kanban-cli --version                  Print the CLI version
-saf-kanban-cli boards                     List local and Google Sheet boards
+saf-kanban-cli boards                     List local, Google Sheet, and GitHub boards
 saf-kanban-cli board <board> [--column C] [--limit N]
                                           Columns, tasks, and assignees
 saf-kanban-cli tasks <board> [--column C] [--assignee A] [--priority P] [--label L] [--search WORDS]
                      [--since TIME] [--until TIME] [--limit N]
 saf-kanban-cli task <board> <task>        Full details of one task
-saf-kanban-cli add <board> <title> [--column C] [--priority P] [--assignee A] [--issue ID]
+saf-kanban-cli add <board> <title> [--column C] [--priority P] [--assignee A | --assignees A,B] [--issue ID]
                    [--labels A,B] [--description TEXT | --description-file FILE]
-saf-kanban-cli edit <board> <task> [--title T] [--priority P] [--assignee A] [--issue ID]
+saf-kanban-cli edit <board> <task> [--title T] [--priority P] [--assignee A | --assignees A,B]
+                    [--add-assignee A] [--remove-assignee A] [--issue ID]
                     [--labels A,B] [--add-label L] [--remove-label L]
                     [--description TEXT | --description-file FILE |
                      --append-description TEXT | --append-description-file FILE]
 saf-kanban-cli move <board> <task>... <column> [--before TASK | --after TASK]
-saf-kanban-cli delete <board> <task>      Delete a task (kept in deleted tasks)
-saf-kanban-cli deleted <board>            List deleted tasks (newest first)
+saf-kanban-cli delete <board> <task>      Delete a task (closes GitHub issue as not_planned; kept in history)
+saf-kanban-cli close <board> <task>       Alias of delete (convenient for GitHub boards)
+saf-kanban-cli deleted <board>            List deleted tasks (or closed issues on GitHub boards)
 saf-kanban-cli restore <board> <task> [--column C] [--before TASK | --after TASK]
-                                          Restore a deleted task in place
+                                          Restore a deleted task in place (reopens GitHub issue)
+saf-kanban-cli reopen <board> <task> [--column C]
+                                          Alias of restore (convenient for GitHub boards)
 saf-kanban-cli new-board <name> [--columns A,B,C] [--users A,B] [--labels NAME:COLOR,...] [--issue-link URL]
                          [--sheet URL|ID] [--script URL|ID] [--user NAME]
-                                          Create a local board, or add a Google Sheet board (--script)
+                         [--repo owner/repo|URL] [--token PAT | --token-env VAR]
+                         [--closed-limit N] [--sort-by updated|created|number]
+                                          Create a local board, Google Sheet board (--script), or GitHub board (--repo)
 saf-kanban-cli edit-board <board> [--name N] [--columns A,B,C] [--rename OLD=NEW] [--users A,B]
                           [--labels NAME:COLOR,...] [--rename-label OLD=NEW]
                           [--issue-link URL] [--sheet URL|ID] [--script URL|ID] [--user NAME]
-saf-kanban-cli delete-board <board>       Delete a local board (to trash/), or remove a Google Sheet board from the list
+                          [--repo owner/repo|URL] [--token PAT | --token-env VAR]
+                          [--closed-limit N] [--sort-by updated|created|number]
+saf-kanban-cli delete-board <board>       Delete a local board (to trash/), or remove a Google Sheet / GitHub board from the list
 saf-kanban-cli attach <board> <image-file>
                                           Attach an image to a local board and print its Markdown snippet (PNG/JPEG/WebP/GIF, max 10 MB)
 saf-kanban-cli import <file> [--password PWD]
-                                          Import exported Google Sheet settings (plain or encrypted) or a local board JSON
-saf-kanban-cli export [board...] [--sheets] [--out FILE] [--password PWD]
-                                          Export a local board (including referenced images) or Google Sheet settings (--out - for stdout)
+                                          Import exported settings (Google Sheet / GitHub, plain or encrypted) or a local board JSON
+saf-kanban-cli export [board...] [--sheets] [--github] [--out FILE] [--password PWD]
+                                          Export a local board (including referenced images) or Google Sheet / GitHub settings (--out - for stdout)
 saf-kanban-cli skill [--install [--target agents|claude|antigravity] | --into DIR]
                                           Print or install the AI skill
 ```
 
-- `<board>` accepts a board ID or exact name; `<task>` is the task ID shown in brackets. `move` accepts multiple task IDs.
-- Every command supports `--json` and `--data-dir <DIR>`; `boards` never prints `scriptId` (plain or `--json`) so deployment URLs aren't leaked into AI transcripts.
+- `<board>` accepts a board ID or exact name; `<task>` is the task ID shown in brackets (for GitHub boards, the issue number such as `42` or `#42`). `move` accepts multiple task IDs.
+- Every command supports `--json` and `--data-dir <DIR>`; `boards`, `new-board`, `edit-board`, and `import` **never print** Google Sheet `scriptId` or GitHub PATs (plain or `--json`) so credentials are never leaked into transcripts.
+- GitHub board notes: `priority` is omitted (use native GitHub labels instead); multiple assignees are supported (`--assignees` / `--add-assignee` / `--remove-assignee`); omitting `--token` creates a read-only board for a public repo; plain `export --github` automatically strips PATs while `--password` encrypted export preserves them.
 - `--description -` / `--append-description -` reads from stdin (handling UTF-8 BOM and UTF-16 automatically); in PowerShell, prefer `--description-file` / `--append-description-file`.
-- `--append-description` appends after a blank line safely under the lock (both local boards and Apps Script v5+).
-- `--since` and `--until` (`YYYY-MM-DD` or ISO timestamp) filter by `movedAt`; `--limit N` returns the `N` tasks most recently moved into their column.
+- `--append-description` appends after a blank line safely under the lock (supported on local, Apps Script v5+, and GitHub boards).
+- `--since` and `--until` (`YYYY-MM-DD` or ISO timestamp) filter by `movedAt` (`updatedAt` on GitHub); `--limit N` returns the `N` most recent tasks.
 - Errors print to stderr with exit code `1` (`2` for usage mistakes).
 
 ### MCP
@@ -183,6 +192,7 @@ Default data folder: `%APPDATA%\SAF Kanban` on Windows (`~/.local/share/saf-kanb
 | `boards/<board-id>.json` | One JSON file per local board (columns, users, tasks, deleted history) |
 | `attachments/<board-id>/` | Image attachments uploaded or pasted into a local board (deduplicated by SHA-256 prefix) |
 | `sheets.json` | Google Sheet board list shared between the desktop app and CLI (`0600` on Unix) |
+| `github.json` | GitHub Issues board list shared between the desktop app and CLI (includes PATs and column mappings, `0600` on Unix) |
 | `trash/` | Deleted local board files and their attachment folders are moved here instead of permanently erased |
 | `config.json` | API token |
 | `boards.lock` | Cross-process file lock for safe concurrent writes |
@@ -213,6 +223,7 @@ Base URL: `http://127.0.0.1:41952/api` (JSON request/response, requires `Authori
 | --- | --- |
 | `GET /info` | Server name, version, and in-app updater flag (`canUpdate`) |
 | `GET /sheets` / `PUT /sheets` | Read / sync the shared Google Sheet board list (`sheets.json`) |
+| `GET /github` / `PUT /github` | Read / sync the shared GitHub Issues board list (`github.json`) |
 | `GET /boards` / `POST /boards` | List local boards / create a board (accepts `tasks`, `history`, `attachments` for imports) |
 | `GET /boards/{board}` / `PATCH` / `DELETE` | Read / update title, columns (with `renames`), users / move to `trash/` |
 | `GET /boards/{board}/export` | Full board export (settings, tasks, history, and referenced image attachments) |

@@ -1,31 +1,37 @@
 //! Board lookup and management (`new-board`, `edit-board`, `delete-board`,
-//! `import`, `export`) shared across local boards and Google Sheet boards.
+//! `attach`, `import`, `export`) shared across local, Google Sheet, and GitHub boards.
 
 use std::collections::HashSet;
 use std::path::PathBuf;
 
 use serde_json::{json, Map, Value};
 
+use crate::github;
 use crate::mcp;
-use crate::model::SheetBoard;
+use crate::model::{
+    GithubBoard, GithubColumn, SheetBoard, DEFAULT_GITHUB_CLOSED_LIMIT, DEFAULT_GITHUB_SORT_BY,
+    GITHUB_BOARD_TYPE,
+};
 use crate::sheet;
 use crate::store::{
-    normalize_script_id, normalize_sheet_id, unique_title, NewBoard, SheetBoardPatch, Store,
-    DEFAULT_SHEET_BOARD_ID,
+    normalize_closed_limit, normalize_github_columns, normalize_script_id, normalize_sheet_id,
+    normalize_sort_by, parse_github_repo, unique_title, GithubBoardPatch, NewBoard,
+    SheetBoardPatch, Store, DEFAULT_SHEET_BOARD_ID,
 };
 use crate::transfer::{
-    decrypt_text, export_local_board_json, export_sheets_json, parse_import_file,
-    safe_filename_part, today_ymd, ImportedFile,
+    decrypt_import_payload, export_local_board_json, export_settings_json, parse_import_payload,
+    safe_filename_part, today_ymd, ImportedPayload,
 };
 
 use super::args::{list, read_file_text, Args};
 use super::format::{show_board_info, text};
 use super::{pretty, usage, Failure};
 
-/// A resolved board: either a local board file or a Google Sheet board entry.
+/// A resolved board: local file, Google Sheet entry, or GitHub Issues repo entry.
 pub(super) enum BoardRef {
     Local(String),
     Sheet(SheetBoard),
+    Github(GithubBoard),
 }
 
 pub(super) fn sheet_summary(board: &SheetBoard) -> Value {
@@ -40,7 +46,24 @@ pub(super) fn sheet_summary(board: &SheetBoard) -> Value {
     })
 }
 
-/// Lists all boards (local first, then Google Sheet), never exposing `scriptId`.
+/// Redacted summary for a GitHub board — NEVER includes the raw `token`.
+pub(super) fn github_summary(board: &GithubBoard) -> Value {
+    let has_token = !board.token.trim().is_empty();
+    json!({
+        "id": board.id,
+        "type": "github",
+        "title": board.display_title(),
+        "owner": board.owner,
+        "repo": board.repo,
+        "hasToken": has_token,
+        "readOnly": !has_token,
+        "columns": board.columns,
+        "closedLimit": board.closed_limit,
+        "sortBy": board.sort_by,
+    })
+}
+
+/// Lists all boards (local, then Google Sheet, then GitHub), never exposing secrets.
 pub(super) fn list_all_boards(store: &Store) -> Result<Vec<Value>, Failure> {
     let local = mcp::run(store, "list_boards", &json!({}))?;
     let mut all: Vec<Value> = local
@@ -59,16 +82,23 @@ pub(super) fn list_all_boards(store: &Store) -> Result<Vec<Value>, Failure> {
         .list_sheets()
         .map_err(|error| Failure::Failed(format!("{} ({})", error.message, error.code)))?;
     all.extend(sheets.iter().map(sheet_summary));
+    let gh_boards = store
+        .list_github()
+        .map_err(|error| Failure::Failed(format!("{} ({})", error.message, error.code)))?;
+    all.extend(gh_boards.iter().map(github_summary));
     Ok(all)
 }
 
 /// Resolves `<board>` by id, then exact title, then case-insensitive title,
-/// searching both local boards and Google Sheet boards.
+/// searching local, Google Sheet, and GitHub boards.
 pub(super) fn find_board(store: &Store, reference: &str) -> Result<BoardRef, Failure> {
     let local_val = mcp::run(store, "list_boards", &json!({}))?;
     let local = local_val.as_array().cloned().unwrap_or_default();
     let sheets = store
         .list_sheets()
+        .map_err(|error| Failure::Failed(format!("{} ({})", error.message, error.code)))?;
+    let gh_boards = store
+        .list_github()
         .map_err(|error| Failure::Failed(format!("{} ({})", error.message, error.code)))?;
 
     if local.iter().any(|board| board["id"] == reference) {
@@ -76,6 +106,9 @@ pub(super) fn find_board(store: &Store, reference: &str) -> Result<BoardRef, Fai
     }
     if let Some(found) = sheets.iter().find(|board| board.id == reference) {
         return Ok(BoardRef::Sheet(found.clone()));
+    }
+    if let Some(found) = gh_boards.iter().find(|board| board.id == reference) {
+        return Ok(BoardRef::Github(found.clone()));
     }
 
     let wanted = reference.trim();
@@ -104,6 +137,17 @@ pub(super) fn find_board(store: &Store, reference: &str) -> Result<BoardRef, Fai
                 matches.push((board.id.clone(), BoardRef::Sheet(board.clone())));
             }
         }
+        for board in &gh_boards {
+            let title = board.display_title();
+            let hit = if exact {
+                title == wanted
+            } else {
+                title.to_lowercase() == wanted.to_lowercase()
+            };
+            if hit {
+                matches.push((board.id.clone(), BoardRef::Github(board.clone())));
+            }
+        }
         if !matches.is_empty() {
             break;
         }
@@ -120,6 +164,11 @@ pub(super) fn find_board(store: &Store, reference: &str) -> Result<BoardRef, Fai
                 sheets
                     .iter()
                     .map(|b| format!("{} [{}]", sheet::board_title_display(b), b.id)),
+            );
+            known.extend(
+                gh_boards
+                    .iter()
+                    .map(|b| format!("{} [{}]", b.display_title(), b.id)),
             );
             Err(Failure::Failed(if known.is_empty() {
                 format!("There is no board `{reference}`; there are no boards yet.")
@@ -170,6 +219,90 @@ fn parse_label_defs_arg(raw: &str) -> Result<Value, Failure> {
     Ok(Value::Array(defs))
 }
 
+/// Parses `--columns "Todo,In Progress=status:in-progress,In Review=status:review,Done"`
+/// into canonical `GithubColumn` definitions.
+fn parse_github_columns_arg(raw: &str) -> Vec<GithubColumn> {
+    let entries: Vec<&str> = raw
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .collect();
+    if entries.is_empty() {
+        return normalize_github_columns(Vec::new());
+    }
+    let plain_indices: Vec<usize> = entries
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| !s.contains('='))
+        .map(|(i, _)| i)
+        .collect();
+    let last_plain = plain_indices.last().copied();
+    let first_plain = plain_indices.first().copied();
+
+    let mut cols = Vec::with_capacity(entries.len());
+    for (idx, entry) in entries.into_iter().enumerate() {
+        if let Some((name, label)) = entry.split_once('=') {
+            cols.push(GithubColumn {
+                name: name.trim().to_string(),
+                kind: "label".to_string(),
+                label: label.trim().to_string(),
+            });
+        } else if Some(idx) == last_plain && plain_indices.len() >= 2 {
+            cols.push(GithubColumn {
+                name: entry.to_string(),
+                kind: "closed".to_string(),
+                label: String::new(),
+            });
+        } else if Some(idx) == first_plain {
+            cols.push(GithubColumn {
+                name: entry.to_string(),
+                kind: "open".to_string(),
+                label: String::new(),
+            });
+        } else {
+            cols.push(GithubColumn {
+                name: entry.to_string(),
+                kind: "label".to_string(),
+                label: format!("status:{}", entry.to_lowercase().replace(' ', "-")),
+            });
+        }
+    }
+    normalize_github_columns(cols)
+}
+
+fn resolve_token_option(args: &Args) -> Result<Option<String>, Failure> {
+    if args.option("token").is_some() && args.option("token-env").is_some() {
+        return Err(usage("Give either --token or --token-env, not both."));
+    }
+    if let Some(raw) = args.option("token") {
+        if raw == "-" {
+            return read_file_text("-", "the GitHub token").map(|s| Some(s.trim().to_string()));
+        }
+        return Ok(Some(raw.trim().to_string()));
+    }
+    if let Some(env_name) = args.option("token-env") {
+        let name = env_name.trim();
+        let val = std::env::var(name).map_err(|_| {
+            Failure::Failed(format!(
+                "Environment variable `{name}` is not set for --token-env."
+            ))
+        })?;
+        return Ok(Some(val.trim().to_string()));
+    }
+    Ok(None)
+}
+
+fn parse_closed_limit_opt(args: &Args) -> Result<Option<u32>, Failure> {
+    args.option("closed-limit")
+        .map(|raw| {
+            raw.trim()
+                .parse::<u32>()
+                .map(normalize_closed_limit)
+                .map_err(|_| usage("--closed-limit must be an integer between 1 and 200."))
+        })
+        .transpose()
+}
+
 pub(super) fn cmd_new_board(store: &Store, args: &Args) -> Result<String, Failure> {
     args.expect(
         &["name"],
@@ -181,10 +314,82 @@ pub(super) fn cmd_new_board(store: &Store, args: &Args) -> Result<String, Failur
             "sheet",
             "script",
             "user",
+            "repo",
+            "token",
+            "token-env",
+            "closed-limit",
+            "sort-by",
         ],
     )?;
     let shown = |value: Value, plain: String| if args.json { pretty(&value) } else { plain };
     let is_sheet = args.option("sheet").is_some() || args.option("script").is_some();
+    let is_github = args.option("repo").is_some()
+        || args.option("token").is_some()
+        || args.option("token-env").is_some()
+        || args.option("closed-limit").is_some()
+        || args.option("sort-by").is_some();
+
+    if is_sheet && is_github {
+        return Err(usage(
+            "Choose either a Google Sheet board (--script/--sheet) or a GitHub board (--repo), not both.",
+        ));
+    }
+
+    if is_github {
+        if args.option("users").is_some()
+            || args.option("user").is_some()
+            || args.option("issue-link").is_some()
+            || args.option("labels").is_some()
+        {
+            return Err(usage(
+                "GitHub boards fetch assignees, labels, and issue links directly from the repository; omit --users, --user, --issue-link, and --labels.",
+            ));
+        }
+        let raw_repo = args
+            .option("repo")
+            .ok_or_else(|| usage("A GitHub board requires --repo <owner/repo or URL>."))?;
+        let (owner, repo) = parse_github_repo(raw_repo).ok_or_else(|| {
+            usage(format!(
+                "`{raw_repo}` is not a valid GitHub repository (use owner/repo or a github.com URL)."
+            ))
+        })?;
+        let token = resolve_token_option(args)?.unwrap_or_default();
+        let columns = args
+            .option("columns")
+            .map(parse_github_columns_arg)
+            .unwrap_or_else(|| normalize_github_columns(Vec::new()));
+        let closed_limit = parse_closed_limit_opt(args)?.unwrap_or(DEFAULT_GITHUB_CLOSED_LIMIT);
+        let sort_by = args
+            .option("sort-by")
+            .map(normalize_sort_by)
+            .unwrap_or_else(|| DEFAULT_GITHUB_SORT_BY.to_string());
+
+        let probe = GithubBoard {
+            id: String::new(),
+            board_type: GITHUB_BOARD_TYPE.to_string(),
+            title: args.words[0].clone(),
+            owner: owner.clone(),
+            repo: repo.clone(),
+            token: token.clone(),
+            columns: columns.clone(),
+            closed_limit,
+            sort_by: sort_by.clone(),
+        };
+        let info = github::test_repo(&probe).map_err(Failure::Failed)?;
+        if !info.has_issues {
+            return Err(Failure::Failed(format!(
+                "Issues are disabled for `{}` on GitHub (GITHUB_ISSUES_DISABLED).",
+                info.full_name
+            )));
+        }
+        let taken = taken_titles(store)?;
+        let title = unique_title(&args.words[0], &taken, &format!("{owner}/{repo}"));
+        let created = store
+            .add_github(GithubBoard { title, ..probe })
+            .map_err(|e| Failure::Failed(format!("{} ({})", e.message, e.code)))?;
+        let view = github_summary(&created);
+        return Ok(shown(view.clone(), show_board_info("Created", &view)));
+    }
 
     if is_sheet {
         if args.option("columns").is_some()
@@ -260,6 +465,11 @@ pub(super) fn cmd_edit_board(store: &Store, args: &Args) -> Result<String, Failu
             "sheet",
             "script",
             "user",
+            "repo",
+            "token",
+            "token-env",
+            "closed-limit",
+            "sort-by",
         ],
     )?;
     if args.options.is_empty() {
@@ -268,7 +478,76 @@ pub(super) fn cmd_edit_board(store: &Store, args: &Args) -> Result<String, Failu
     let shown = |value: Value, plain: String| if args.json { pretty(&value) } else { plain };
 
     match find_board(store, &args.words[0])? {
+        BoardRef::Github(existing) => {
+            if args.option("sheet").is_some()
+                || args.option("script").is_some()
+                || args.option("user").is_some()
+                || args.option("users").is_some()
+                || args.option("issue-link").is_some()
+                || !args.all("rename").is_empty()
+            {
+                return Err(usage(
+                    "GitHub boards support --name, --repo, --token, --token-env, --columns, --closed-limit, --sort-by, --labels, and --rename-label.",
+                ));
+            }
+            let (owner_patch, repo_patch) = match args.option("repo") {
+                Some(raw_repo) => {
+                    let (o, r) = parse_github_repo(raw_repo).ok_or_else(|| {
+                        usage(format!("`{raw_repo}` is not a valid GitHub repository."))
+                    })?;
+                    (Some(o), Some(r))
+                }
+                None => (None, None),
+            };
+            let token_patch = resolve_token_option(args)?;
+            let columns_patch = args.option("columns").map(parse_github_columns_arg);
+            let closed_limit_patch = parse_closed_limit_opt(args)?;
+            let sort_by_patch = args.option("sort-by").map(normalize_sort_by);
+
+            let patch = GithubBoardPatch {
+                title: args.option("name").map(str::to_string),
+                owner: owner_patch,
+                repo: repo_patch,
+                token: token_patch,
+                columns: columns_patch,
+                closed_limit: closed_limit_patch,
+                sort_by: sort_by_patch,
+            };
+            let updated = store
+                .update_github(&existing.id, patch)
+                .map_err(|e| Failure::Failed(format!("{} ({})", e.message, e.code)))?;
+
+            let mut label_renames = Map::new();
+            for rename in args.all("rename-label") {
+                let (from, to) = rename
+                    .split_once('=')
+                    .ok_or_else(|| usage("--rename-label takes OLD=NEW."))?;
+                label_renames.insert(from.trim().to_string(), json!(to.trim()));
+            }
+            let labels_arg = match args.option("labels") {
+                Some(raw) => Some(parse_label_defs_arg(raw)?),
+                None => None,
+            };
+            let mut view = github_summary(&updated);
+            if labels_arg.is_some() || !label_renames.is_empty() {
+                let saved_labels =
+                    github::save_labels(&updated, labels_arg.as_ref(), &label_renames)
+                        .map_err(Failure::Failed)?;
+                view["labels"] = saved_labels;
+            }
+            Ok(shown(view.clone(), show_board_info("Updated", &view)))
+        }
         BoardRef::Sheet(existing) => {
+            if args.option("repo").is_some()
+                || args.option("token").is_some()
+                || args.option("token-env").is_some()
+                || args.option("closed-limit").is_some()
+                || args.option("sort-by").is_some()
+            {
+                return Err(usage(
+                    "`--repo`, `--token`, `--token-env`, `--closed-limit` and `--sort-by` are only for GitHub boards.",
+                ));
+            }
             if args.option("columns").is_some()
                 || args.option("users").is_some()
                 || !args.all("rename").is_empty()
@@ -315,8 +594,9 @@ pub(super) fn cmd_edit_board(store: &Store, args: &Args) -> Result<String, Failu
             };
             let mut view = sheet_summary(&updated);
             if labels_arg.is_some() || !label_renames.is_empty() {
-                let saved_labels = sheet::save_labels(&updated, labels_arg.as_ref(), &label_renames)
-                    .map_err(Failure::Failed)?;
+                let saved_labels =
+                    sheet::save_labels(&updated, labels_arg.as_ref(), &label_renames)
+                        .map_err(Failure::Failed)?;
                 view["labels"] = saved_labels;
             }
             Ok(shown(view.clone(), show_board_info("Updated", &view)))
@@ -325,9 +605,14 @@ pub(super) fn cmd_edit_board(store: &Store, args: &Args) -> Result<String, Failu
             if args.option("sheet").is_some()
                 || args.option("script").is_some()
                 || args.option("user").is_some()
+                || args.option("repo").is_some()
+                || args.option("token").is_some()
+                || args.option("token-env").is_some()
+                || args.option("closed-limit").is_some()
+                || args.option("sort-by").is_some()
             {
                 return Err(usage(
-                    "`--sheet`, `--script` and `--user` are only for Google Sheet boards.",
+                    "`--sheet`, `--script`, `--user` are for Google Sheet boards; `--repo`, `--token`, `--token-env`, `--closed-limit`, `--sort-by` are for GitHub boards.",
                 ));
             }
             let mut arguments = json!({ "board": board_id });
@@ -417,6 +702,27 @@ pub(super) fn cmd_delete_board(store: &Store, args: &Args) -> Result<String, Fai
                 ),
             ))
         }
+        BoardRef::Github(board) => {
+            let removed = store
+                .delete_github(&board.id)
+                .map_err(|e| Failure::Failed(format!("{} ({})", e.message, e.code)))?;
+            let title = removed.display_title();
+            let result = json!({
+                "deleted": true,
+                "type": "github",
+                "id": removed.id,
+                "title": title,
+                "owner": removed.owner,
+                "repo": removed.repo,
+            });
+            Ok(shown(
+                result,
+                format!(
+                    "Removed GitHub board [{}] {} ({}/{}) from SAF Kanban (the GitHub repository was not touched).",
+                    removed.id, title, removed.owner, removed.repo
+                ),
+            ))
+        }
     }
 }
 
@@ -424,26 +730,29 @@ pub(super) fn cmd_import(store: &Store, args: &Args) -> Result<String, Failure> 
     args.expect(&["file"], &["password"])?;
     let shown = |value: Value, plain: String| if args.json { pretty(&value) } else { plain };
     let raw_text = read_file_text(&args.words[0], "the import file")?;
-    let parsed = match parse_import_file(&raw_text).map_err(Failure::Failed)? {
-        ImportedFile::Encrypted { encryption, data } => {
+    let parsed = match parse_import_payload(&raw_text).map_err(Failure::Failed)? {
+        ImportedPayload::Encrypted { encryption, data } => {
             let password = args
                 .option("password")
                 .map(str::to_string)
-                .or_else(|| std::env::var("SAF_KANBAN_PASSWORD").ok().filter(|v| !v.is_empty()))
+                .or_else(|| {
+                    std::env::var("SAF_KANBAN_PASSWORD")
+                        .ok()
+                        .filter(|v| !v.is_empty())
+                })
                 .ok_or_else(|| {
                     Failure::Failed(
                         "This export file is password-protected. Pass `--password <PASSWORD>` (or set `SAF_KANBAN_PASSWORD`)."
                             .to_string(),
                     )
                 })?;
-            let decrypted = decrypt_text(&encryption, &data, &password).map_err(Failure::Failed)?;
-            parse_import_file(&decrypted).map_err(Failure::Failed)?
+            decrypt_import_payload(&encryption, &data, &password).map_err(Failure::Failed)?
         }
         other => other,
     };
 
     match parsed {
-        ImportedFile::LocalBoard(exported) => {
+        ImportedPayload::LocalBoard(exported) => {
             let taken = taken_titles(store)?;
             let title = unique_title(&exported.board.title, &taken, "Untitled board");
             let created = store
@@ -473,15 +782,16 @@ pub(super) fn cmd_import(store: &Store, args: &Args) -> Result<String, Failure> 
                 ),
             ))
         }
-        ImportedFile::Sheets(sheets) => {
+        ImportedPayload::Settings(settings) => {
             let mut taken = taken_titles(store)?;
-            let existing_count = store
+            let existing_sheet_count = store
                 .list_sheets()
                 .map_err(|e| Failure::Failed(format!("{} ({})", e.message, e.code)))?
                 .len();
             let mut added = Vec::new();
-            for (idx, mut item) in sheets.into_iter().enumerate() {
-                let fallback = if existing_count == 0 && idx == 0 {
+
+            for (idx, mut item) in settings.sheets.into_iter().enumerate() {
+                let fallback = if existing_sheet_count == 0 && idx == 0 {
                     "SAF Kanban"
                 } else {
                     "Untitled board"
@@ -494,7 +804,7 @@ pub(super) fn cmd_import(store: &Store, args: &Args) -> Result<String, Failure> 
                 };
                 taken.insert(display);
                 item.title = title;
-                item.id = if existing_count == 0 && idx == 0 {
+                item.id = if existing_sheet_count == 0 && idx == 0 {
                     DEFAULT_SHEET_BOARD_ID.to_string()
                 } else {
                     String::new()
@@ -504,25 +814,54 @@ pub(super) fn cmd_import(store: &Store, args: &Args) -> Result<String, Failure> 
                     .map_err(|e| Failure::Failed(format!("{} ({})", e.message, e.code)))?;
                 added.push(sheet_summary(&saved));
             }
+
+            for mut item in settings.github {
+                let fallback = if !item.owner.is_empty() && !item.repo.is_empty() {
+                    format!("{}/{}", item.owner, item.repo)
+                } else {
+                    "Untitled board".to_string()
+                };
+                let title = unique_title(&item.title, &taken, &fallback);
+                let display = if title.is_empty() {
+                    fallback.clone()
+                } else {
+                    title.clone()
+                };
+                taken.insert(display);
+                item.title = title;
+                item.id = String::new();
+                let saved = store
+                    .add_github(item)
+                    .map_err(|e| Failure::Failed(format!("{} ({})", e.message, e.code)))?;
+                added.push(github_summary(&saved));
+            }
+
             let lines: Vec<String> = added
                 .iter()
-                .map(|b| format!("  [{}] {}", text(&b["id"]), text(&b["title"])))
+                .map(|b| format!("  [{}] {} ({})", text(&b["id"]), text(&b["title"]), text(&b["type"])))
                 .collect();
+            let kind = if added.iter().all(|b| text(&b["type"]) == "sheet") {
+                "sheets"
+            } else if added.iter().all(|b| text(&b["type"]) == "github") {
+                "github"
+            } else {
+                "settings"
+            };
             let value = json!({
-                "imported": "sheets",
+                "imported": kind,
                 "boards": added,
             });
             Ok(shown(
                 value,
                 format!(
-                    "Imported {} Google Sheet board{}:\n{}",
+                    "Imported {} board{}:\n{}",
                     lines.len(),
                     if lines.len() == 1 { "" } else { "s" },
                     lines.join("\n")
                 ),
             ))
         }
-        ImportedFile::Encrypted { .. } => Err(Failure::Failed(
+        ImportedPayload::Encrypted { .. } => Err(Failure::Failed(
             "Nested encrypted files are not supported.".to_string(),
         )),
     }
@@ -536,6 +875,12 @@ pub(super) fn cmd_attach(store: &Store, args: &Args) -> Result<String, Failure> 
         BoardRef::Sheet(_) => {
             return Err(Failure::Failed(
                 "Local image attachments are only supported on local boards (Google Sheet boards can link external https:// images in Markdown)."
+                    .to_string(),
+            ));
+        }
+        BoardRef::Github(_) => {
+            return Err(Failure::Failed(
+                "Local image attachments are only supported on local boards (GitHub Issues have no public image upload API; link external https:// images in Markdown)."
                     .to_string(),
             ));
         }
@@ -560,29 +905,38 @@ pub(super) fn cmd_export(store: &Store, args: &Args) -> Result<String, Failure> 
     let shown = |value: Value, plain: String| if args.json { pretty(&value) } else { plain };
     let password = args.option("password");
 
-    // Determine what to export:
-    // - No board names, or `--sheets`: Google Sheet boards settings export.
-    // - Single local board name (without `--sheets`): local board file export.
-    // - One or more Google Sheet board names: Google Sheet settings export.
     let (json_text, default_name, summary) = if args.words.is_empty() {
-        let sheets = store
-            .list_sheets()
-            .map_err(|e| Failure::Failed(format!("{} ({})", e.message, e.code)))?;
-        let text = export_sheets_json(&sheets, password).map_err(Failure::Failed)?;
+        let include_sheets = args.sheets || !args.github;
+        let include_github = args.github || !args.sheets;
+        let sheets = if include_sheets {
+            store
+                .list_sheets()
+                .map_err(|e| Failure::Failed(format!("{} ({})", e.message, e.code)))?
+        } else {
+            Vec::new()
+        };
+        let gh_boards = if include_github {
+            store
+                .list_github()
+                .map_err(|e| Failure::Failed(format!("{} ({})", e.message, e.code)))?
+        } else {
+            Vec::new()
+        };
+        let total = sheets.len() + gh_boards.len();
+        let text = export_settings_json(&sheets, &gh_boards, password).map_err(Failure::Failed)?;
         let suffix = if password.is_some() { "-encrypted" } else { "" };
         let name = format!("saf-kanban-settings-{}{suffix}.json", today_ymd());
         let summary = format!(
-            "Exported {} Google Sheet board{}",
-            sheets.len(),
-            if sheets.len() == 1 { "" } else { "s" }
+            "Exported {total} board setting{}",
+            if total == 1 { "" } else { "s" }
         );
         (text, name, summary)
-    } else if !args.sheets && args.words.len() == 1 {
+    } else if !args.sheets && !args.github && args.words.len() == 1 {
         match find_board(store, &args.words[0])? {
             BoardRef::Local(id) => {
                 if password.is_some() {
                     return Err(usage(
-                        "`--password` is only for Google Sheet settings exports, not single local board exports.",
+                        "`--password` is only for remote settings exports (Google Sheet / GitHub), not single local board exports.",
                     ));
                 }
                 let exported = store
@@ -601,7 +955,7 @@ pub(super) fn cmd_export(store: &Store, args: &Args) -> Result<String, Failure> 
                 (text, name, summary)
             }
             BoardRef::Sheet(sheet_board) => {
-                let text = export_sheets_json(std::slice::from_ref(&sheet_board), password)
+                let text = export_settings_json(std::slice::from_ref(&sheet_board), &[], password)
                     .map_err(Failure::Failed)?;
                 let suffix = if password.is_some() { "-encrypted" } else { "" };
                 let name = format!("saf-kanban-settings-{}{suffix}.json", today_ymd());
@@ -612,26 +966,41 @@ pub(super) fn cmd_export(store: &Store, args: &Args) -> Result<String, Failure> 
                 );
                 (text, name, summary)
             }
+            BoardRef::Github(gh_board) => {
+                let text = export_settings_json(&[], std::slice::from_ref(&gh_board), password)
+                    .map_err(Failure::Failed)?;
+                let suffix = if password.is_some() { "-encrypted" } else { "" };
+                let name = format!("saf-kanban-settings-{}{suffix}.json", today_ymd());
+                let summary = format!(
+                    "Exported GitHub board [{}] {}",
+                    gh_board.id,
+                    gh_board.display_title()
+                );
+                (text, name, summary)
+            }
         }
     } else {
-        let mut chosen = Vec::new();
+        let mut chosen_sheets = Vec::new();
+        let mut chosen_github = Vec::new();
         for reference in &args.words {
             match find_board(store, reference)? {
-                BoardRef::Sheet(sheet_board) => chosen.push(sheet_board),
+                BoardRef::Sheet(sheet_board) => chosen_sheets.push(sheet_board),
+                BoardRef::Github(gh_board) => chosen_github.push(gh_board),
                 BoardRef::Local(id) => {
                     return Err(usage(format!(
-                        "Board `{id}` is a local board. Export local boards one at a time (`export {id}`), or pass only Google Sheet boards."
+                        "Board `{id}` is a local board. Export local boards one at a time (`export {id}`), or pass only Google Sheet / GitHub boards."
                     )));
                 }
             }
         }
-        let text = export_sheets_json(&chosen, password).map_err(Failure::Failed)?;
+        let total = chosen_sheets.len() + chosen_github.len();
+        let text =
+            export_settings_json(&chosen_sheets, &chosen_github, password).map_err(Failure::Failed)?;
         let suffix = if password.is_some() { "-encrypted" } else { "" };
         let name = format!("saf-kanban-settings-{}{suffix}.json", today_ymd());
         let summary = format!(
-            "Exported {} Google Sheet board{}",
-            chosen.len(),
-            if chosen.len() == 1 { "" } else { "s" }
+            "Exported {total} board setting{}",
+            if total == 1 { "" } else { "s" }
         );
         (text, name, summary)
     };

@@ -79,7 +79,8 @@ function Kanban(
     getItemValue,
     children,
     className,
-    onMove
+    onMove,
+    allowReorder = true,
   }
 ) {
   const columns = value;
@@ -216,6 +217,10 @@ function Kanban(
     let overIndex;
 
     if (activeContainer === overContainer) {
+      if (!allowReorder) {
+        setColumns(previousColumns);
+        return;
+      }
       overIndex = isColumn(over.id)
         ? sourceItems.length - 1
         : sourceItems.findIndex((item) => getItemValue(item) === over.id);
@@ -235,9 +240,11 @@ function Kanban(
       const liveIndex = liveTarget.findIndex((item) => getItemValue(item) === active.id);
 
       if (liveIndex >= 0) {
-        const liveOverIndex = isColumn(over.id)
-          ? liveTarget.length - 1
-          : liveTarget.findIndex((item) => getItemValue(item) === over.id);
+        const liveOverIndex = !allowReorder
+          ? liveIndex
+          : isColumn(over.id)
+            ? liveTarget.length - 1
+            : liveTarget.findIndex((item) => getItemValue(item) === over.id);
         overIndex = liveOverIndex < 0 ? liveIndex : liveOverIndex;
 
         nextColumns = {
@@ -250,12 +257,12 @@ function Kanban(
         const targetItems = [...previousColumns[overContainer]];
         const [movedItem] = sourceItems.splice(activeIndex, 1);
 
-        overIndex = isColumn(over.id)
+        overIndex = !allowReorder || isColumn(over.id)
           ? targetItems.length
           : targetItems.findIndex((item) => getItemValue(item) === over.id);
 
         if (overIndex < 0) overIndex = targetItems.length;
-        else overIndex += getInsertOffset(active, over);
+        else if (allowReorder) overIndex += getInsertOffset(active, over);
         targetItems.splice(overIndex, 0, movedItem);
 
         nextColumns = {
@@ -279,7 +286,7 @@ function Kanban(
         columns: nextColumns,
       });
     }
-  }, [columnIds, columns, findContainer, findContainerIn, getItemValue, isColumn, setColumns, onMove]);
+  }, [allowReorder, columnIds, columns, findContainer, findContainerIn, getItemValue, isColumn, setColumns, onMove]);
 
   const contextValue = React.useMemo(() => ({
     columns,
@@ -290,7 +297,8 @@ function Kanban(
     setActiveId,
     findContainer,
     isColumn,
-  }), [columns, setColumns, getItemValue, columnIds, activeId, findContainer, isColumn]);
+    allowReorder,
+  }), [columns, setColumns, getItemValue, columnIds, activeId, findContainer, isColumn, allowReorder]);
 
   return (
     <KanbanContext.Provider value={contextValue}>
@@ -473,17 +481,19 @@ function KanbanItemHandle({
   );
 }
 
+const noReorderStrategy = () => null;
+
 function KanbanColumnContent({
   value,
   className,
   children
 }) {
-  const { columns, getItemId } = React.useContext(KanbanContext);
+  const { columns, getItemId, allowReorder = true } = React.useContext(KanbanContext);
 
   const itemIds = React.useMemo(() => columns[value].map(getItemId), [columns, getItemId, value]);
 
   return (
-    <SortableContext items={itemIds} strategy={verticalListSortingStrategy}>
+    <SortableContext items={itemIds} strategy={allowReorder ? verticalListSortingStrategy : noReorderStrategy}>
       <div
         data-slot="kanban-column-content"
         className={cn('flex flex-col gap-2', className)}>

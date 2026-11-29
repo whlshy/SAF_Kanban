@@ -97,6 +97,21 @@ pub(super) fn show_boards(boards: &Value) -> String {
                 }
                 return parts.join(" · ");
             }
+            if text(&board["type"]) == "github" {
+                let owner = text(&board["owner"]);
+                let repo = text(&board["repo"]);
+                let mut parts = vec![
+                    format!("[{}] {}", text(&board["id"]), text(&board["title"])),
+                    "GitHub".to_string(),
+                ];
+                if !owner.is_empty() && !repo.is_empty() {
+                    parts.push(format!("{owner}/{repo}"));
+                }
+                if board["readOnly"].as_bool().unwrap_or(false) {
+                    parts.push("read-only".to_string());
+                }
+                return parts.join(" · ");
+            }
             let columns: Vec<&str> = board["columns"]
                 .as_array()
                 .map(|names| names.iter().map(text).collect())
@@ -120,6 +135,13 @@ pub(super) fn show_board(board: &Value) -> String {
         text(&board["title"]),
         text(&board["id"])
     )];
+    if text(&board["type"]) == "github" {
+        let mut meta = format!("GitHub: {}/{}", text(&board["owner"]), text(&board["repo"]));
+        if board["readOnly"].as_bool().unwrap_or(false) {
+            meta.push_str(" (read-only)");
+        }
+        out.push(meta);
+    }
     let users: Vec<&str> = board["users"]
         .as_array()
         .map(|names| names.iter().map(text).collect())
@@ -182,10 +204,12 @@ pub(super) fn show_task(task: &Value) -> String {
         ("priority", "priority"),
         ("assignee", "assignee"),
         ("issue", "issueId"),
+        ("url", "issueUrl"),
         ("created", "createdAt"),
         ("moved", "movedAt"),
         ("updated", "updatedAt"),
         ("deleted", "deletedAt"),
+        ("reason", "stateReason"),
     ] {
         if !text(&task[field]).is_empty() {
             out.push(format!("{label:<10} {}", text(&task[field])));
@@ -219,11 +243,20 @@ pub(super) fn show_deleted(tasks: &Value) -> String {
     tasks
         .iter()
         .map(|task| {
-            format!(
-                "{} · deleted {}",
-                task_line(task, true),
-                text(&task["deletedAt"])
-            )
+            let reason = text(&task["stateReason"]);
+            if !reason.is_empty() {
+                format!(
+                    "{} · closed ({reason}) {}",
+                    task_line(task, true),
+                    text(&task["deletedAt"])
+                )
+            } else {
+                format!(
+                    "{} · deleted {}",
+                    task_line(task, true),
+                    text(&task["deletedAt"])
+                )
+            }
         })
         .collect::<Vec<_>>()
         .join("\n")
@@ -241,6 +274,48 @@ pub(super) fn show_board_info(verb: &str, board: &Value) -> String {
         }
         if !text(&board["issueLink"]).is_empty() {
             lines.push(format!("Issue link: {}", text(&board["issueLink"])));
+        }
+        return lines.join("\n");
+    }
+    if text(&board["type"]) == "github" {
+        let mut lines = vec![format!(
+            "{verb} GitHub board [{}] {}",
+            text(&board["id"]),
+            text(&board["title"])
+        )];
+        lines.push(format!(
+            "Repository: {}/{}",
+            text(&board["owner"]),
+            text(&board["repo"])
+        ));
+        lines.push(format!(
+            "Mode: {}",
+            if board["readOnly"].as_bool().unwrap_or(false) {
+                "read-only (no token)"
+            } else {
+                "read-write (token configured)"
+            }
+        ));
+        if let Some(cols) = board["columns"].as_array() {
+            let names: Vec<String> = cols
+                .iter()
+                .map(|c| {
+                    let name = text(&c["name"]);
+                    let label = text(&c["label"]);
+                    if label.is_empty() {
+                        format!("{name} ({})", text(&c["kind"]))
+                    } else {
+                        format!("{name} ({label})")
+                    }
+                })
+                .collect();
+            if !names.is_empty() {
+                lines.push(format!("Columns: {}", names.join(", ")));
+            }
+        }
+        let labels = format_label_defs(&board["labels"]);
+        if !labels.is_empty() {
+            lines.push(format!("Labels: {labels}"));
         }
         return lines.join("\n");
     }

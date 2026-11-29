@@ -8,6 +8,7 @@ pub mod api;
 pub mod bridge;
 pub mod cli;
 pub mod error;
+pub mod github;
 pub mod mcp;
 pub mod model;
 pub mod sheet;

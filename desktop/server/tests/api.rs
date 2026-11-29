@@ -1159,3 +1159,277 @@ async fn attachments_upload_download_export_import_and_trash() {
     assert_eq!(trashed_entries.len(), 1);
 }
 
+#[tokio::test]
+async fn github_boards_api_normalizes_persists_broadcasts_and_strips_untrusted_fields() {
+    use http_body_util::BodyExt;
+
+    let app = app();
+
+    // Initial GET returns an empty array when github.json does not exist yet.
+    assert_eq!(app.get("/api/github").await, json!([]));
+
+    // Subscribe to SSE before mutating so the broadcast frame is captured.
+    let events_req = Request::builder()
+        .uri(format!("/api/events?token={TOKEN}"))
+        .header(header::HOST, format!("127.0.0.1:{PORT}"))
+        .body(Body::empty())
+        .unwrap();
+    let mut events = app.router.clone().oneshot(events_req).await.unwrap();
+    assert_eq!(events.status(), StatusCode::OK);
+
+    // PUT /api/github with dirty fields, duplicate IDs, out-of-range limits, and untrusted apiBase.
+    let (status, saved) = app
+        .call(
+            Method::PUT,
+            "/api/github",
+            json!([
+                {
+                    "id": "gh-custom",
+                    "title": "  SAF Kanban  ",
+                    "owner": " whlshy ",
+                    "repo": " SAF_Kanban.git ",
+                    "token": "github_pat_secret",
+                    "closedLimit": 999,
+                    "sortBy": "bogus",
+                    "apiBase": "https://evil.example/api"
+                },
+                {
+                    "id": "gh-custom",
+                    "owner": "https://github.com/org/proj",
+                    "repo": "",
+                    "sortBy": "created"
+                },
+                {
+                    "id": "",
+                    "owner": "org",
+                    "repo": "low",
+                    "closedLimit": 0
+                }
+            ]),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    let arr = saved.as_array().unwrap();
+    assert_eq!(arr.len(), 3);
+
+    assert_eq!(arr[0]["id"], "gh-custom");
+    assert_eq!(arr[0]["type"], "github");
+    assert_eq!(arr[0]["title"], "SAF Kanban");
+    assert_eq!(arr[0]["owner"], "whlshy");
+    assert_eq!(arr[0]["repo"], "SAF_Kanban");
+    assert_eq!(arr[0]["token"], "github_pat_secret");
+    assert_eq!(arr[0]["closedLimit"], 200);
+    assert_eq!(arr[0]["sortBy"], "updated");
+    assert!(arr[0].get("apiBase").is_none());
+
+    assert_ne!(arr[1]["id"], "gh-custom");
+    assert!(arr[1]["id"].as_str().unwrap().starts_with("gh-"));
+    assert_eq!(arr[1]["type"], "github");
+    assert_eq!(arr[1]["owner"], "org");
+    assert_eq!(arr[1]["repo"], "proj");
+    assert_eq!(arr[1]["closedLimit"], 50);
+    assert_eq!(arr[1]["sortBy"], "created");
+    assert_eq!(arr[1]["columns"].as_array().unwrap().len(), 4);
+
+    assert!(arr[2]["id"].as_str().unwrap().starts_with("gh-"));
+    assert_eq!(arr[2]["closedLimit"], 1);
+
+    // Assert SSE change frame emitted by PUT.
+    let chunk = tokio::time::timeout(std::time::Duration::from_secs(2), async {
+        loop {
+            let frame = events
+                .body_mut()
+                .frame()
+                .await
+                .expect("sse stream ended")
+                .unwrap();
+            if let Ok(data) = frame.into_data() {
+                let text = String::from_utf8_lossy(&data).into_owned();
+                if text.contains("data:") {
+                    break text;
+                }
+            }
+        }
+    })
+    .await
+    .expect("timed out waiting for SSE boards event");
+    assert!(chunk.contains("event: change"), "{chunk}");
+    assert!(chunk.contains(r#"data: {"kind":"boards"}"#), "{chunk}");
+
+    // Verify on-disk github.json schema, permissions (0600 on Unix), no tmp leftovers, no apiBase.
+    let file = app.dir.join("github.json");
+    let raw = std::fs::read_to_string(&file).unwrap();
+    assert!(!raw.contains("apiBase"), "{raw}");
+    assert!(!raw.contains("evil.example"), "{raw}");
+    let disk: Value = serde_json::from_str(&raw).unwrap();
+    assert_eq!(disk["version"], 1);
+    assert_eq!(disk["boards"].as_array().unwrap().len(), 3);
+    for entry in std::fs::read_dir(&app.dir).unwrap() {
+        let name = entry.unwrap().file_name().to_string_lossy().into_owned();
+        assert!(
+            !(name.starts_with("github.json.") && name.ends_with(".tmp")),
+            "leftover temp file {name}"
+        );
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(&file).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600, "expected 0600, got {mode:o}");
+    }
+
+    // Verify persistence across server reload.
+    let again = App {
+        router: app_in(app.dir.clone(), None),
+        dir: PathBuf::new(),
+    };
+    assert_eq!(again.get("/api/github").await, saved);
+
+    // Empty array replaces list cleanly.
+    let (empty_status, empty_body) = app.call(Method::PUT, "/api/github", json!([])).await;
+    assert_eq!(empty_status, StatusCode::OK);
+    assert_eq!(empty_body, json!([]));
+    assert_eq!(app.get("/api/github").await, json!([]));
+
+    // Malformed JSON and wrong-type body rejections.
+    let bad_syntax = Request::builder()
+        .method(Method::PUT)
+        .uri("/api/github")
+        .header(header::HOST, format!("127.0.0.1:{PORT}"))
+        .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from("[not valid json"))
+        .unwrap();
+    assert_eq!(app.send(bad_syntax).await.0, StatusCode::BAD_REQUEST);
+
+    let (wrong_type_status, _) = app
+        .call(Method::PUT, "/api/github", json!({ "not": "an array" }))
+        .await;
+    assert_eq!(wrong_type_status, StatusCode::UNPROCESSABLE_ENTITY);
+
+    // Disk errors: unsupported version and damaged JSON.
+    std::fs::write(&file, r#"{"version": 99, "boards": []}"#).unwrap();
+    let (ver_status, ver_body) = app.call(Method::GET, "/api/github", Value::Null).await;
+    assert_eq!(
+        (ver_status, code(&ver_body)),
+        (StatusCode::BAD_REQUEST, "UNSUPPORTED_VERSION")
+    );
+
+    std::fs::write(&file, "{broken").unwrap();
+    let (dmg_status, dmg_body) = app.call(Method::GET, "/api/github", Value::Null).await;
+    assert_eq!(
+        (dmg_status, code(&dmg_body)),
+        (StatusCode::INTERNAL_SERVER_ERROR, "STORAGE_ERROR")
+    );
+}
+
+#[tokio::test]
+async fn github_endpoint_enforces_token_host_and_origin_guards() {
+    let app = app();
+    let local = format!("127.0.0.1:{PORT}");
+    let bearer = format!("Bearer {TOKEN}");
+
+    let req = |method: Method, uri: &str, host: &str, origin: Option<&str>, auth: Option<&str>| {
+        let mut builder = Request::builder()
+            .method(method)
+            .uri(uri)
+            .header(header::HOST, host);
+        if let Some(origin) = origin {
+            builder = builder.header(header::ORIGIN, origin);
+        }
+        if let Some(auth) = auth {
+            builder = builder.header(header::AUTHORIZATION, auth);
+        }
+        builder.body(Body::empty()).unwrap()
+    };
+
+    // Missing or wrong Bearer token -> 401 UNAUTHORIZED
+    let (st, raw) = app
+        .send(req(Method::GET, "/api/github", &local, None, None))
+        .await;
+    let body: Value = serde_json::from_slice(&raw).unwrap();
+    assert_eq!((st, code(&body)), (StatusCode::UNAUTHORIZED, "UNAUTHORIZED"));
+
+    let (st, raw) = app
+        .send(req(Method::PUT, "/api/github", &local, None, None))
+        .await;
+    let body: Value = serde_json::from_slice(&raw).unwrap();
+    assert_eq!((st, code(&body)), (StatusCode::UNAUTHORIZED, "UNAUTHORIZED"));
+
+    let (st, raw) = app
+        .send(req(
+            Method::GET,
+            "/api/github",
+            &local,
+            None,
+            Some("Bearer wrong"),
+        ))
+        .await;
+    let body: Value = serde_json::from_slice(&raw).unwrap();
+    assert_eq!((st, code(&body)), (StatusCode::UNAUTHORIZED, "UNAUTHORIZED"));
+
+    // ?token=... query param is only permitted on /api/events -> 401 UNAUTHORIZED
+    let (st, raw) = app
+        .send(req(
+            Method::GET,
+            &format!("/api/github?token={TOKEN}"),
+            &local,
+            None,
+            None,
+        ))
+        .await;
+    let body: Value = serde_json::from_slice(&raw).unwrap();
+    assert_eq!((st, code(&body)), (StatusCode::UNAUTHORIZED, "UNAUTHORIZED"));
+
+    // Bad Host or wrong port -> 403 FORBIDDEN_HOST
+    let (st, raw) = app
+        .send(req(
+            Method::GET,
+            "/api/github",
+            "evil.example:41952",
+            None,
+            Some(&bearer),
+        ))
+        .await;
+    let body: Value = serde_json::from_slice(&raw).unwrap();
+    assert_eq!((st, code(&body)), (StatusCode::FORBIDDEN, "FORBIDDEN_HOST"));
+
+    let (st, raw) = app
+        .send(req(
+            Method::GET,
+            "/api/github",
+            "127.0.0.1:8080",
+            None,
+            Some(&bearer),
+        ))
+        .await;
+    let body: Value = serde_json::from_slice(&raw).unwrap();
+    assert_eq!((st, code(&body)), (StatusCode::FORBIDDEN, "FORBIDDEN_HOST"));
+
+    // Bad Origin -> 403 FORBIDDEN_HOST
+    let (st, raw) = app
+        .send(req(
+            Method::PUT,
+            "/api/github",
+            &local,
+            Some("https://evil.example"),
+            Some(&bearer),
+        ))
+        .await;
+    let body: Value = serde_json::from_slice(&raw).unwrap();
+    assert_eq!((st, code(&body)), (StatusCode::FORBIDDEN, "FORBIDDEN_HOST"));
+
+    // Valid localhost Host + Origin + Bearer -> 200 OK
+    let localhost = format!("localhost:{PORT}");
+    let localhost_origin = format!("http://localhost:{PORT}");
+    let (st, _) = app
+        .send(req(
+            Method::GET,
+            "/api/github",
+            &localhost,
+            Some(&localhost_origin),
+            Some(&bearer),
+        ))
+        .await;
+    assert_eq!(st, StatusCode::OK);
+}

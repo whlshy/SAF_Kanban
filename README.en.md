@@ -44,18 +44,19 @@ Use it right in the browser (stored in your own Google Sheet), install the Windo
 ## Key Features
 
 - **Boards & Tasks**
-  - Create, edit, and delete tasks with priority, assignee, labels (preset + freeform with dynamic width `+N` overflow on cards), Markdown & Mermaid diagram descriptions (with Write / Preview tabs and click-to-zoom image lightbox), and issue tracker links (Jira, GitHub Issues, etc.)
-  - Unlimited custom columns with within-column and cross-column drag-and-drop (long-press to drag on phones; swipe column-by-column on portrait screens)
+  - Three independent board backends: **Local boards** (offline JSON on desktop), **Google Sheet boards** (Apps Script), and **GitHub Issues boards** (direct single-repo Issues integration with zero backend — Fine-grained PAT for read/write or blank token for public read-only viewing)
+  - Create, edit, and delete tasks with priority (GitHub boards hide Priority and use native labels), assignee (multi-select assignees on GitHub boards), labels (preset + freeform with dynamic width `+N` overflow; GitHub boards sync repo labels directly while hiding column status labels), Markdown & Mermaid diagram descriptions (Write / Preview tabs and click-to-zoom image lightbox), and issue tracker links (Jira, auto-linked GitHub `#123` issues, etc.)
+  - Unlimited custom columns with within-column and cross-column drag-and-drop (long-press on phones; swipe column-by-column on portrait screens; GitHub boards map columns via status labels + open/closed state)
   - Automatically tracks creation time (`createdAt`) and last column entry time (`movedAt`), visible in hover tooltips, task details, and the edit dialog
   - Live search and filters (keyword, assignee, priority, label — click any label on a card to toggle filtering) — dragging still works while filtering
 - **Multiple Boards, Backups & History**
   - Switch between multiple boards with `?board=<ID>` URLs for bookmarking or side-by-side tabs
-  - Export and import board settings as JSON, with optional in-browser **AES-GCM password encryption** (PBKDF2-SHA256)
-  - Deleted tasks are kept in history with search and one-click recreate (or in-place restore on desktop local boards)
+  - Export and import board settings as JSON, with optional in-browser **AES-GCM password encryption** (PBKDF2-SHA256; plain exports automatically strip GitHub tokens)
+  - Deleted tasks are kept in history with search and one-click recreate (in-place restore on desktop local boards; closed issues with one-click reopen on GitHub boards)
 - **Cross-Device & Desktop Experience**
   - Traditional Chinese and English UI; light and dark themes
   - Installable as a PWA with offline viewing of last loaded data
-  - Windows desktop app with local board image paste/drop/upload (embedded on JSON export), system tray mode, autostart on sign-in, remembered window size & position, in-app updates, and AI agent tooling
+  - Windows desktop app with local board image paste/drop/upload (embedded on JSON export), shared `sheets.json` & `github.json` with standalone CLI, system tray mode, autostart on sign-in, remembered window size & position, in-app updates, and AI agent tooling
 
 ---
 

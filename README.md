@@ -44,18 +44,19 @@
 ## 主要功能
 
 - **看板與任務管理**
-  - 新增、編輯、刪除 Task，設定 Priority、Assignee、Labels（常用標籤＋自由輸入，卡片依寬度動態摺疊 `+N`）、Markdown 與 Mermaid 流程圖描述（含編輯／預覽切換、點擊圖片燈箱放大）與 Issue 連結（Jira、GitHub Issues 等）
-  - 自訂欄位不限數量，支援同欄與跨欄拖曳排序（手機上長按拖曳，直式單欄左右滑動）
+  - 支援三種獨立看板來源：**本機看板**（桌面版離線 JSON）、**Google Sheet 看板**（Apps Script）與 **GitHub Issues 看板**（直連單一 Repository 的 Issues，免自架伺服器；支援 Fine-grained PAT 讀寫或公開 Repo 唯讀模式）
+  - 新增、編輯、刪除 Task，設定 Priority（GitHub 看板改用原生 Labels）、Assignee（GitHub 看板支援多選）、Labels（常用標籤＋自由輸入，卡片依寬度動態摺疊 `+N`；GitHub 看板直接同步 Repo 標籤並自動隱藏狀態標籤）、Markdown 與 Mermaid 流程圖描述（含編輯／預覽切換、點擊圖片燈箱放大）與 Issue 連結（Jira、GitHub Issues `#123` 自動連結等）
+  - 自訂欄位不限數量，支援同欄與跨欄拖曳排序（手機上長按拖曳，直式單欄左右滑動；GitHub 看板以狀態標籤與 Open/Closed 對應欄位，跨欄拖曳自動切換狀態標籤與 Close/Reopen）
   - 自動記錄任務建立時間（`createdAt`）與最後移入目前欄位的時間（`movedAt`），停駐提示框、描述與編輯視窗皆可查看
   - 即時搜尋與篩選（關鍵字、負責人、優先順序、標籤，點擊卡片標籤可直接切換篩選），篩選狀態下仍可拖曳排序
 - **多看板、備份與歷史紀錄**
   - 同時管理多個看板，網址帶 `?board=<ID>` 可加書籤或多分頁並開
-  - 一鍵匯出／匯入設定檔，並支援瀏覽器端 **AES-GCM 密碼加密**（PBKDF2-SHA256）
-  - 刪除的任務保留於歷史紀錄，支援搜尋、重新建立（桌面版支援直接原樣復原）
+  - 一鍵匯出／匯入設定檔，並支援瀏覽器端 **AES-GCM 密碼加密**（PBKDF2-SHA256；未加密匯出會自動移除 GitHub Token）
+  - 刪除的任務保留於歷史紀錄，支援搜尋、重新建立（桌面本機看板支援原樣復原；GitHub 看板對應已關閉 Issues 並支援一鍵重新開啟）
 - **跨裝置與桌面體驗**
   - 繁體中文 / English 切換、淺色 / 深色主題
   - 可安裝成 PWA 應用程式，離線可開啟檢視上次內容
-  - Windows 桌面版支援本機看板圖片貼上／拖放／上傳（匯出 JSON 自動內嵌）、系統匣常駐、開機自動啟動、視窗大小位置記憶、App 內自動更新與 AI Agent 整合
+  - Windows 桌面版支援本機看板圖片貼上／拖放／上傳（匯出 JSON 自動內嵌）、與純 CLI 共用 `sheets.json`／`github.json`、系統匣常駐、開機自動啟動、視窗大小位置記憶、App 內自動更新與 AI Agent 整合
 
 ---
 

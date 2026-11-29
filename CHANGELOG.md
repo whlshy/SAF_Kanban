@@ -16,6 +16,20 @@
 | v2 | 1.5.0 | 刪除的 Task 保存到 `history` 工作表；寫入前確認連到的是看板設定的 Sheet；回傳錯誤代碼與版本號；新增 `action=info` |
 | v1 | 1.0.0 | 1.5.0 以前寫在 README 裡的版本 |
 
+## 1.25.0 與桌面版／CLI 0.10.0 — 2026-11-29
+
+桌面版 0.5.0 以上可直接於應用程式內更新，或到 [Releases](https://github.com/whlshy/SAF_Kanban/releases) 下載；純 CLI 版可透過一鍵安裝腳本升級。資料格式完全向下相容，**不需更新 Apps Script**。
+
+### 新增
+
+- **獨立 GitHub Issues 看板（網頁版、桌面版與純 CLI 同步支援）**：
+  - **直接串接 GitHub REST API v3**：建立獨立的 GitHub 看板（輸入 `owner/repo` 或貼上 Repo 網址即可自動解析），使用 Fine-grained Personal Access Token（權限：`Issues: Read & write`、`Metadata: Read-only`）支援完整讀寫與 ETag / `304` 快取；留空 Token 則以**唯讀模式**檢視公開 Repo Issues（顯示唯讀橫幅並鎖定新增、編輯與拖曳操作）。
+  - **以狀態標籤對應看板欄位**：預設提供 `Todo`（無狀態標籤的 Open Issue）、`In Progress`（`status:in-progress`）、`In Review`（`status:review`）、`Done`（已關閉且非 `not_planned` 的 Issue），並可在設定自訂欄位與狀態標籤對應、已關閉 Issue 載入上限（1–200，預設 50）與同欄排序方式（更新時間 / 建立時間 / Issue 編號）；自動過濾 Pull Request，跨欄拖曳即時同步狀態標籤與開關狀態（停用同欄手動重排）。
+  - **隱藏優先級並深度整合原生 Labels 與多位負責人**：GitHub 看板全面隱藏 `Priority` 欄位，直接以 GitHub 原生 Labels 表示並同步 Repo 標籤與 `#RRGGBB` 十六進位色彩（卡片與標籤選擇器自動隱藏欄位狀態標籤，設定頁支援原生 Labels 增刪改、防狀態標籤衝突與使用中刪除保護）；支援多選 Assignee，並可點擊 `#123` 直接開啟 GitHub Issue。
+  - **刪除與已關閉歷史紀錄**：刪除任務會將 Issue 以 `state_reason: "not_planned"` 關閉並移出看板；歷史紀錄對話框顯示所有已關閉 Issues（區分「已完成」與「不計畫處理」徽章）並支援一鍵重新開啟（`reopened`）。
+  - **桌面版 `github.json` 共用設定與 `saf-kanban-cli` 完整讀寫**：桌面版將 GitHub 看板清單存於 `<資料夾>/github.json`（Unix 權限 `0600`，API 端點 `GET/PUT /api/github`）並與 CLI 即時同步；CLI 完整支援 `boards`、`board`、`tasks`、`task`、`add`、`edit`、`move`、`delete`（別名 `close`）、`deleted`、`restore`（別名 `reopen`）、`new-board --repo --token/--token-env`、`edit-board`、`delete-board`、`import`、`export --github`，支援多選 `--assignees` / `--add-assignee` / `--remove-assignee`。
+  - **嚴格憑證保護與安全匯出入**：CLI 任何一般或 `--json` 輸出皆絕不印出 PAT；網頁版、桌面版與 CLI 明文匯出皆會自動移除 PAT 並提示，使用密碼 AES-GCM 加密匯出才會保留 PAT。同步更新內建 AI `SKILL.md` 與中英文說明文件。
+
 ## 1.24.0 與桌面版／CLI 0.9.0 — 2026-11-28
 
 桌面版 0.5.0 以上可直接於應用程式內更新，或到 [Releases](https://github.com/whlshy/SAF_Kanban/releases) 下載；純 CLI 版可透過一鍵安裝腳本升級。資料格式完全向下相容，**不需更新 Apps Script**。

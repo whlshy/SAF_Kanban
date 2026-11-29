@@ -16,11 +16,12 @@ export const toLabelRows = (defs = []) => (defs || []).map((item) => {
   return { key: newKey(), name, color, original: name }
 })
 
-export const labelRowDefs = (rows = []) => {
+export const labelRowDefs = (rows = [], { allowCommas = false } = {}) => {
   const out = []
   const seen = new Set()
   for (const row of rows) {
-    const name = String(row.name ?? "").replaceAll(",", " ").trim()
+    const raw = String(row.name ?? "")
+    const name = (allowCommas ? raw : raw.replaceAll(",", " ")).trim()
     if (!name) continue
     const key = name.toLowerCase()
     if (seen.has(key)) continue
@@ -31,13 +32,17 @@ export const labelRowDefs = (rows = []) => {
   return out
 }
 
-export const labelRowRenames = (rows = []) => Object.fromEntries(
+export const labelRowRenames = (rows = [], { allowCommas = false } = {}) => Object.fromEntries(
   rows
     .filter((row) => {
-      const next = String(row.name ?? "").replaceAll(",", " ").trim()
+      const raw = String(row.name ?? "")
+      const next = (allowCommas ? raw : raw.replaceAll(",", " ")).trim()
       return row.original !== undefined && next && next !== row.original
     })
-    .map((row) => [row.original, String(row.name ?? "").replaceAll(",", " ").trim()])
+    .map((row) => {
+      const raw = String(row.name ?? "")
+      return [row.original, (allowCommas ? raw : raw.replaceAll(",", " ")).trim()]
+    })
 )
 
 const vertical = ({ transform }) => ({ ...transform, x: 0 })
@@ -49,15 +54,33 @@ function resolveDot(row) {
   return LABEL_PALETTE[key].dot
 }
 
-function LabelRow({ row, label, autoFocus, disabled, inUseCount = 0, onChangeRow, onRemove, onEnter }) {
+function LabelRow({
+  row,
+  label,
+  autoFocus,
+  disabled,
+  reorderable = true,
+  allowHex = false,
+  allowCommas = false,
+  reservedSet,
+  inUseCount = 0,
+  onChangeRow,
+  onRemove,
+  onEnter,
+}) {
   const t = useT()
   const [anchorEl, setAnchorEl] = React.useState(null)
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: row.key, disabled })
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
+    id: row.key,
+    disabled: disabled || !reorderable,
+  })
   const dot = resolveDot(row)
   const removeDisabled = disabled || inUseCount > 0
   const removeTitle = inUseCount > 0
     ? t("settings.labels.inUse", { count: inUseCount })
     : t("list.remove")
+  const trimmedName = String(row.name ?? "").trim()
+  const isReserved = Boolean(trimmedName && reservedSet?.has(trimmedName.toLowerCase()))
 
   return (
     <Box
@@ -66,23 +89,25 @@ function LabelRow({ row, label, autoFocus, disabled, inUseCount = 0, onChangeRow
       className="flex items-center gap-1.5"
       sx={{
         '& .MuiTextField-root': { mb: 0 },
-        transform: CSS.Translate.toString(transform),
-        transition,
+        transform: reorderable ? CSS.Translate.toString(transform) : undefined,
+        transition: reorderable ? transition : undefined,
         ...(isDragging ? { position: 'relative', zIndex: 1, bgcolor: 'background.paper', boxShadow: 3, borderRadius: 1 } : {}),
       }}
     >
-      <IconButton
-        ref={setActivatorNodeRef}
-        size="small"
-        disabled={disabled}
-        aria-label={t("list.drag")}
-        title={t("list.drag")}
-        sx={{ ml: -1, cursor: isDragging ? 'grabbing' : 'grab', touchAction: 'none', color: 'text.disabled' }}
-        {...attributes}
-        {...listeners}
-      >
-        <DragIcon fontSize="small" />
-      </IconButton>
+      {reorderable && (
+        <IconButton
+          ref={setActivatorNodeRef}
+          size="small"
+          disabled={disabled}
+          aria-label={t("list.drag")}
+          title={t("list.drag")}
+          sx={{ ml: -1, cursor: isDragging ? 'grabbing' : 'grab', touchAction: 'none', color: 'text.disabled' }}
+          {...attributes}
+          {...listeners}
+        >
+          <DragIcon fontSize="small" />
+        </IconButton>
+      )}
 
       <Tooltip title={t("settings.labels.color")}>
         <span>
@@ -104,26 +129,42 @@ function LabelRow({ row, label, autoFocus, disabled, inUseCount = 0, onChangeRow
         anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
         transformOrigin={{ vertical: 'top', horizontal: 'left' }}
       >
-        <Box sx={{ p: 1.25, display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 1 }}>
-          {LABEL_COLOR_KEYS.map((colorKey) => {
-            const selected = (normalizeColorValue(row.color) || "") === colorKey
-            return (
-              <button
-                key={colorKey}
-                type="button"
-                aria-label={colorKey}
-                title={colorKey}
-                onClick={() => {
-                  onChangeRow({ ...row, color: colorKey })
-                  setAnchorEl(null)
-                }}
-                className="flex size-6 items-center justify-center rounded-full border border-black/15 transition-transform hover:scale-110 dark:border-white/25"
-                style={{ backgroundColor: LABEL_PALETTE[colorKey].dot }}
-              >
-                {selected && <CheckIcon sx={{ fontSize: 14, color: '#fff' }} />}
-              </button>
-            )
-          })}
+        <Box sx={{ p: 1.25 }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 1 }}>
+            {LABEL_COLOR_KEYS.map((colorKey) => {
+              const selected = (normalizeColorValue(row.color) || "") === colorKey
+              return (
+                <button
+                  key={colorKey}
+                  type="button"
+                  aria-label={colorKey}
+                  title={colorKey}
+                  onClick={() => {
+                    onChangeRow({ ...row, color: colorKey })
+                    setAnchorEl(null)
+                  }}
+                  className="flex size-6 items-center justify-center rounded-full border border-black/15 transition-transform hover:scale-110 dark:border-white/25"
+                  style={{ backgroundColor: LABEL_PALETTE[colorKey].dot }}
+                >
+                  {selected && <CheckIcon sx={{ fontSize: 14, color: '#fff' }} />}
+                </button>
+              )
+            })}
+          </Box>
+          {allowHex && (
+            <Box sx={{ mt: 1.25, pt: 1, borderTop: 1, borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 1 }}>
+              <input
+                type="color"
+                aria-label={t("settings.labels.customHex")}
+                value={dot.startsWith("#") && dot.length === 7 ? dot : "#2563eb"}
+                onChange={(e) => onChangeRow({ ...row, color: e.target.value })}
+                className="h-6 w-8 cursor-pointer rounded border border-border bg-transparent p-0"
+              />
+              <Typography variant="caption" color="text.secondary" sx={{ fontFamily: 'monospace' }}>
+                {dot.toUpperCase()}
+              </Typography>
+            </Box>
+          )}
         </Box>
       </Popover>
 
@@ -134,8 +175,10 @@ function LabelRow({ row, label, autoFocus, disabled, inUseCount = 0, onChangeRow
         value={row.name}
         autoFocus={autoFocus}
         disabled={disabled}
+        error={isReserved}
+        helperText={isReserved ? t("github.labels.statusCollision", { label: trimmedName }) : undefined}
         placeholder={t("settings.labels.placeholder")}
-        onChange={(e) => onChangeRow({ ...row, name: e.target.value.replaceAll(",", "") })}
+        onChange={(e) => onChangeRow({ ...row, name: allowCommas ? e.target.value : e.target.value.replaceAll(",", "") })}
         onKeyDown={(e) => {
           if (e.key !== "Enter") return
           e.preventDefault()
@@ -155,11 +198,27 @@ function LabelRow({ row, label, autoFocus, disabled, inUseCount = 0, onChangeRow
   )
 }
 
-export default function LabelListEditor({ label, hint, rows, onChange, addLabel, disabled, usedCounts = {} }) {
+export default function LabelListEditor({
+  label,
+  hint,
+  rows,
+  onChange,
+  addLabel,
+  disabled,
+  usedCounts = {},
+  reorderable = true,
+  allowHex = false,
+  allowCommas = false,
+  reservedLabels = [],
+}) {
   const [focusKey, setFocusKey] = React.useState(null)
   const sensors = useSensors(
     useSensor(PointerSensor),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  )
+  const reservedSet = React.useMemo(
+    () => new Set((reservedLabels || []).map((name) => String(name ?? "").trim().toLowerCase()).filter(Boolean)),
+    [reservedLabels]
   )
 
   const add = () => {
@@ -171,7 +230,7 @@ export default function LabelListEditor({ label, hint, rows, onChange, addLabel,
   }
 
   const handleDragEnd = ({ active, over }) => {
-    if (!over || active.id === over.id) return
+    if (!reorderable || !over || active.id === over.id) return
     const from = rows.findIndex((row) => row.key === active.id)
     const to = rows.findIndex((row) => row.key === over.id)
     if (from >= 0 && to >= 0) onChange(arrayMove(rows, from, to))
@@ -193,6 +252,10 @@ export default function LabelListEditor({ label, hint, rows, onChange, addLabel,
                 label={`${label} ${index + 1}`}
                 autoFocus={row.key === focusKey}
                 disabled={disabled}
+                reorderable={reorderable}
+                allowHex={allowHex}
+                allowCommas={allowCommas}
+                reservedSet={reservedSet}
                 inUseCount={inUseCount}
                 onChangeRow={(updated) => onChange(rows.map((each) => (each.key === row.key ? updated : each)))}
                 onRemove={() => onChange(rows.filter((each) => each.key !== row.key))}

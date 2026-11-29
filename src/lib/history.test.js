@@ -48,3 +48,36 @@ test('labels in column K are parsed and searchable in history', () => {
   assert.equal('labels' in records[1], false)
   assert.deepEqual(filterHistory(records, 'frontend').map((r) => r.id), ['a'])
 })
+
+test('filterHistory searches multi-assignee GitHub closed issues and comma-containing labels', () => {
+  const records = [
+    {
+      id: '42',
+      title: 'Fix OAuth flow',
+      des: 'Token refresh',
+      issueId: '#42',
+      column: '',
+      assignees: ['alice', 'bob'],
+      assignee: 'alice, bob',
+      labels: ['priority: high, urgent'],
+      stateReason: 'not_planned',
+    },
+    {
+      id: '43',
+      title: 'Unassigned closed',
+      des: '',
+      issueId: '#43',
+      column: '',
+      assignees: [],
+      assignee: 'ghost-stale',
+      labels: ['docs'],
+      stateReason: 'completed',
+    },
+  ]
+
+  assert.deepEqual(filterHistory(records, 'alice').map((r) => r.id), ['42'])
+  assert.deepEqual(filterHistory(records, 'bob').map((r) => r.id), ['42'])
+  assert.deepEqual(filterHistory(records, '#42').map((r) => r.id), ['42'])
+  assert.deepEqual(filterHistory(records, 'urgent').map((r) => r.id), ['42'])
+  assert.deepEqual(filterHistory(records, 'ghost-stale').map((r) => r.id), [])
+})

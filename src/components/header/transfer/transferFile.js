@@ -2,12 +2,13 @@ import { BOARD_FIELDS, boardTitle } from '@/store/boards'
 import { t } from '@/i18n'
 import { encryptText } from '@/lib/crypto'
 import { localRequest } from '@/data/localApi'
+import { normalizeGithubBoard } from '@/data/githubFormat'
 
 // Export file format. Bump the version if the shape changes.
 const FILE_APP = "saf-kanban"
 const FILE_VERSION = 1
 // A file with `kind: "board"` holds one local board whole (settings, tasks,
-// deleted tasks) instead of the settings of Google Sheet boards.
+// deleted tasks) instead of the settings of Google Sheet / GitHub boards.
 const BOARD_KIND = "board"
 
 const today = () => new Date().toLocaleDateString('sv-SE') // YYYY-MM-DD
@@ -34,6 +35,28 @@ export const exportLocalBoard = async (board) => {
   )
 }
 
+export const serializeExportBoards = (boards = [], { includeSecrets = false } = {}) =>
+  boards.map((b) => {
+    if (b?.type === "github") {
+      const normalized = normalizeGithubBoard({ ...b, id: "" })
+      return {
+        type: "github",
+        title: boardTitle(b),
+        owner: normalized.owner,
+        repo: normalized.repo,
+        // Strip GitHub PAT on unencrypted exports to avoid accidental secret leaks.
+        token: includeSecrets ? normalized.token : "",
+        columns: normalized.columns,
+        closedLimit: normalized.closedLimit,
+        sortBy: normalized.sortBy,
+      }
+    }
+    return {
+      ...Object.fromEntries(BOARD_FIELDS.map((f) => [f, b[f] || ""])),
+      title: boardTitle(b),
+    }
+  })
+
 // With a password, the settings JSON is encrypted and the file keeps only what
 // import needs to recognize it: { app, version, encryption, data }.
 export const exportBoards = async (boards, password) => {
@@ -42,10 +65,7 @@ export const exportBoards = async (boards, password) => {
     version: FILE_VERSION,
     exportedAt: new Date().toISOString(),
     // Write the displayed name so an untitled board keeps the name people know it by.
-    boards: boards.map((b) => ({
-      ...Object.fromEntries(BOARD_FIELDS.map((f) => [f, b[f] || ""])),
-      title: boardTitle(b),
-    })),
+    boards: serializeExportBoards(boards, { includeSecrets: Boolean(password) }),
   }
   const file = password
     ? { app: FILE_APP, version: FILE_VERSION, ...(await encryptText(JSON.stringify(settings), password)) }
@@ -84,7 +104,22 @@ export const readImportFile = (text) => {
   }
   const boards = data.boards
     .filter((b) => b && typeof b === "object")
-    .map((b) => Object.fromEntries(BOARD_FIELDS.map((f) => [f, typeof b[f] === "string" ? b[f] : ""])))
+    .map((b) => {
+      if (b.type === "github") {
+        const normalized = normalizeGithubBoard({ ...b, id: "" })
+        return {
+          type: "github",
+          title: normalized.title,
+          owner: normalized.owner,
+          repo: normalized.repo,
+          token: normalized.token,
+          columns: normalized.columns,
+          closedLimit: normalized.closedLimit,
+          sortBy: normalized.sortBy,
+        }
+      }
+      return Object.fromEntries(BOARD_FIELDS.map((f) => [f, typeof b[f] === "string" ? b[f] : ""]))
+    })
   if (!boards.length) {
     throw new Error(t("transfer.error.empty"))
   }

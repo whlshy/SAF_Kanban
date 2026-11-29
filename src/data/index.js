@@ -1,3 +1,5 @@
+import { t } from '@/i18n'
+import { createGitHubSource } from './githubSource'
 import { localAvailable } from './localApi'
 import { createLocalSource } from './localSource'
 import { createSheetSource } from './sheetSource'
@@ -15,10 +17,16 @@ import { createSheetSource } from './sheetSource'
 // Writes reject with a DataError when there is something to tell the user.
 // Optional: subscribe(listener) -> stop, for data that other programs change.
 
+const translateGitHub = (key, params, fallback) => {
+  const text = t(key, params)
+  return text !== key ? text : fallback
+}
+
 const SOURCES = {
   sheet: createSheetSource,
   // Only inside the desktop app, where its local server answers.
   local: (board) => (localAvailable() ? createLocalSource(board) : null),
+  github: (board) => createGitHubSource(board, { translate: translateGitHub }),
 }
 
 export const boardType = (board) => board?.type || "sheet"

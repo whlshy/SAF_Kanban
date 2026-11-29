@@ -47,12 +47,10 @@ export function EmptyBoards() {
         </p>
       </div>
       <div className="flex flex-wrap justify-center gap-3">
-        {local && (
-          <MuiButton variant="contained" startIcon={<AddIcon />} onClick={openNewBoard} sx={{ textTransform: 'none' }}>
-            {t("board.new")}
-          </MuiButton>
-        )}
-        <MuiButton variant={local ? "outlined" : "contained"} startIcon={<SettingsIcon />} onClick={openSettings} sx={{ textTransform: 'none' }}>
+        <MuiButton variant="contained" startIcon={<AddIcon />} onClick={openNewBoard} sx={{ textTransform: 'none' }}>
+          {t("board.new")}
+        </MuiButton>
+        <MuiButton variant="outlined" startIcon={<SettingsIcon />} onClick={openSettings} sx={{ textTransform: 'none' }}>
           {t(local ? "board.empty.settings.sheet" : "board.empty.settings")}
         </MuiButton>
         <MuiButton variant="outlined" startIcon={<ImportIcon />} onClick={startImport} sx={{ textTransform: 'none' }}>

@@ -1,12 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  LABEL_PALETTE,
   formatLabels,
   hashLabelColor,
+  labelColorToHex,
   labelOptions,
   normalizeLabelDefs,
   parseLabels,
   resolveLabelStyle,
+  taskLabels,
 } from './labels.js'
 
 test('parseLabels trims, splits commas, and deduplicates case-insensitively', () => {
@@ -57,4 +60,35 @@ test('labelOptions lists board labels first then freeform labels from tasks', ()
     { labels: ['cli', 'Frontend'] },
   ]
   assert.deepEqual(labelOptions(defs, tasks), ['bug', 'docs', 'frontend', 'cli'])
+})
+
+test('taskLabels and splitCommas/allowCommas preserve commas in GitHub arrays while splitting Sheet strings', () => {
+  assert.deepEqual(parseLabels(['priority: high, urgent', 'bug', 'BUG'], { splitCommas: false }), [
+    'priority: high, urgent',
+    'bug',
+  ])
+  assert.deepEqual(taskLabels('bug, docs'), ['bug', 'docs'])
+  assert.deepEqual(taskLabels(['priority: high, urgent', ' BUG ']), ['priority: high, urgent', 'BUG'])
+  assert.deepEqual(taskLabels({ labels: ['priority: high, urgent', 'bug'] }, { allowCommas: true }), ['priority: high, urgent', 'bug'])
+  assert.deepEqual(taskLabels({ labels: 'bug, docs' }, { allowCommas: false }), ['bug', 'docs'])
+  assert.deepEqual(taskLabels({}), [])
+
+  assert.deepEqual(normalizeLabelDefs([{ name: 'a, b', color: 'red' }]), [{ name: 'a  b', color: 'red' }])
+  assert.deepEqual(normalizeLabelDefs([{ name: 'a, b', color: 'red' }], { allowCommas: true }), [
+    { name: 'a, b', color: 'red' },
+  ])
+
+  assert.deepEqual(
+    labelOptions([{ name: 'priority: high, urgent', color: '#ef4444' }], [{ labels: ['scope: a, b'] }]),
+    ['priority: high, urgent', 'scope: a, b']
+  )
+})
+
+test('labelColorToHex converts palette keys, #RRGGBB, bare hex, and deterministic fallbacks to 6-hex without #', () => {
+  assert.equal(labelColorToHex('red'), 'ef4444')
+  assert.equal(labelColorToHex('RED'), 'ef4444')
+  assert.equal(labelColorToHex('#3B82F6'), '3b82f6')
+  assert.equal(labelColorToHex('D73A4A'), 'd73a4a')
+  assert.equal(labelColorToHex('', 'my-label'), LABEL_PALETTE[hashLabelColor('my-label')].dot.slice(1))
+  assert.equal(labelColorToHex('invalid', ''), '3b82f6')
 })

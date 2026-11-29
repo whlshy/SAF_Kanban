@@ -1,17 +1,18 @@
 import React, { useEffect } from 'react'
 import { useAtom } from 'jotai'
-import { Refresh as RefreshIcon, CloudOffOutlined as OfflineIcon } from '@mui/icons-material'
+import { Refresh as RefreshIcon, CloudOffOutlined as OfflineIcon, LockOutlined as ReadOnlyIcon } from '@mui/icons-material'
 import { message } from '@/lib/notify'
 import { Kanban, KanbanBoard, KanbanOverlay } from '@/components/ui/kanban'
 import { useBoards } from '@/store/boards'
 import { t as translate, useT } from '@/i18n'
 import { useBoardData, useBoardWrite } from '@/data/useBoardData'
-import { EMPTY_FILTER, PRIORITIES, isFilterActive, taskMatcher } from '@/lib/filter'
-import { labelOptions, parseLabels } from '@/lib/labels'
+import { EMPTY_FILTER, PRIORITIES, isFilterActive, taskAssignees, taskMatcher } from '@/lib/filter'
+import { labelOptions, taskLabels } from '@/lib/labels'
 import useOnline from '@/lib/useOnline'
 import { filterAtom } from '@/store/filter'
 import { useDialogStore } from '@/store'
 import AppDialog from '@/components/elements/dialog/Dialog'
+import { useOpenSettings } from '@/components/header/SettingDialog'
 import FilterBar from './FilterBar'
 import { BoardNotice, EmptyBoards } from './BoardStates'
 import TaskCard, { PriorityBadge } from './TaskCard'
@@ -24,6 +25,7 @@ export { dialogAtom, PriorityBadge, PRIORITIES }
 function Home() {
   const { currentBoard, loading } = useBoards()
   const { open } = useDialogStore()
+  const openSettings = useOpenSettings()
   const t = useT()
   const connected = useOnline()
   const [filter, setFilter] = useAtom(filterAtom)
@@ -51,6 +53,9 @@ function Home() {
 
   // A board on this computer works without a connection.
   const online = connected || source?.needsNetwork === false
+  const isGithub = currentBoard?.type === "github"
+  const readOnly = Boolean(source?.readOnly)
+  const showPriority = source?.supportsPriority !== false
 
   const notice = !source ? (
     <BoardNotice
@@ -59,7 +64,10 @@ function Home() {
       action={{ label: t("board.notice.unsupported.reload"), icon: <RefreshIcon />, onClick: () => window.location.reload() }}
     />
   ) : !source.ready ? (
-    <BoardNotice title={t("board.notice.noSheet.title")} description={t("board.notice.noSheet.description")} />
+    <BoardNotice
+      title={t(isGithub ? "github.noRepo.title" : "board.notice.noSheet.title")}
+      description={t(isGithub ? "github.noRepo.description" : "board.notice.noSheet.description")}
+    />
   ) : columnsLoaded && !columns.length ? (
     <BoardNotice title={t("board.notice.noColumns.title")} description={t("board.notice.noColumns.description")} />
   ) : null
@@ -74,6 +82,21 @@ function Home() {
           <span>{t("offline.notice")}</span>
         </div>
       )}
+      {!!currentBoard && online && readOnly && !notice && (
+        <div role="status" data-slot="readonly-notice" className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-foreground dark:border-amber-400/30 dark:bg-amber-400/10">
+          <span className="flex items-center gap-2">
+            <ReadOnlyIcon sx={{ fontSize: 16 }} className="text-amber-600 dark:text-amber-400" />
+            <span>{t("github.readOnlyNotice")}</span>
+          </span>
+          <button
+            type="button"
+            onClick={openSettings}
+            className="font-medium text-blue-600 underline underline-offset-2 hover:text-blue-700 dark:text-[#58a6ff] dark:hover:text-blue-300"
+          >
+            {t("github.readOnlySettingsLink")}
+          </button>
+        </div>
+      )}
       {!!currentBoard && filter.open && !notice && (
         <FilterBar
           filter={filter}
@@ -82,6 +105,7 @@ function Home() {
           users={users}
           boardLabels={boardLabels}
           shown={tasks.filter(taskMatcher(shownFilter)).length}
+          showPriority={showPriority}
         />
       )}
       <div className="min-h-0 flex-1">
@@ -102,7 +126,8 @@ function Home() {
             reloadTasks={reloadTasks}
             reloadLabels={reloadLabels}
             disabled={tasksLoading}
-            locked={!online}
+            locked={!online || readOnly}
+            readOnly={readOnly}
           />
         )}
       </div>
@@ -112,7 +137,23 @@ function Home() {
 
 export default Home
 
-function WHLKanban({ board, source, columnNames, tasks, tasksUpdatedAt, users, boardLabels, filter, onToggleLabel, reloadTasks, reloadLabels, disabled, locked, notice }) {
+function WHLKanban({
+  board,
+  source,
+  columnNames,
+  tasks,
+  tasksUpdatedAt,
+  users,
+  boardLabels,
+  filter,
+  onToggleLabel,
+  reloadTasks,
+  reloadLabels,
+  disabled,
+  locked,
+  readOnly = false,
+  notice,
+}) {
   // What the board shows: column name -> its tasks that pass the filter.
   // Dragging and saving update it right away; reloading then confirms it.
   const [columns, setColumns] = React.useState({})
@@ -120,10 +161,17 @@ function WHLKanban({ board, source, columnNames, tasks, tasksUpdatedAt, users, b
   const t = useT()
   const write = useBoardWrite(source)
 
+  const isGithub = board?.type === "github"
+  const allowReorder = source?.supportsReorder !== false
+  const showPriority = source?.supportsPriority !== false
+  const multiAssignee = Boolean(source?.multiAssignee)
+  const supportsIssueIdEdit = source?.supportsIssueIdEdit !== false
+  const hiddenLabels = source?.hiddenLabels || []
+
   const filtering = isFilterActive(filter)
   const matches = React.useMemo(
-    () => taskMatcher({ query: filter.query, assignee: filter.assignee, priority: filter.priority, label: filter.label }),
-    [filter.query, filter.assignee, filter.priority, filter.label]
+    () => taskMatcher({ query: filter.query, assignee: filter.assignee, priority: showPriority ? filter.priority : "", label: filter.label }),
+    [filter.query, filter.assignee, filter.priority, filter.label, showPriority]
   )
   const allLabels = React.useMemo(() => labelOptions(boardLabels, tasks), [boardLabels, tasks])
 
@@ -141,15 +189,15 @@ function WHLKanban({ board, source, columnNames, tasks, tasksUpdatedAt, users, b
   )
 
   // A saved task that the filter hides would seem to vanish, so say why.
-  const onSaved = (task) => {
+  const onSaved = (task, toastText) => {
     reloadTasks()
-    if (task && parseLabels(task.labels).length) reloadLabels?.()
+    if (task && taskLabels(task, { allowCommas: isGithub }).length) reloadLabels?.()
     if (task && filtering && !matches(task)) message.info(translate("filter.savedHidden"), 5)
-    else message.success(translate("common.success"))
+    else message.success(toastText || translate("common.success"))
   }
 
   const handleMoveTask = ({ event, activeContainer, activeIndex, overContainer, overIndex, previousColumns, columns: nextColumns }) => {
-    if (activeContainer === overContainer && activeIndex === overIndex) return
+    if (activeContainer === overContainer && (activeIndex === overIndex || !allowReorder)) return
 
     const targetTasks = [...nextColumns[overContainer]]
     const newIndex = targetTasks.findIndex(item => item.id === event.active.id)
@@ -165,21 +213,23 @@ function WHLKanban({ board, source, columnNames, tasks, tasksUpdatedAt, users, b
       : { ...nextColumns, [overContainer]: targetTasks }
     // The neighbours on screen. With a filter on, tasks it hides may sit
     // between them; the task lands next to the neighbour either way.
-    let beforeId = targetTasks[newIndex + 1]?.id
-    let afterId = targetTasks[newIndex - 1]?.id
+    let beforeId = allowReorder ? targetTasks[newIndex + 1]?.id : undefined
+    let afterId = allowReorder ? targetTasks[newIndex - 1]?.id : undefined
 
-    // `tasks` is in stored order. If the task already sits right before
-    // beforeId (or right after afterId), Apps Script's moveRows rejects the
-    // no-op move, so only send the column change.
-    const storedIndex = (id) => tasks.findIndex(item => item.id === id)
-    const sourceIndex = storedIndex(movedTask.id)
-    const beforeIndex = beforeId ? storedIndex(beforeId) : -1
-    const alreadyInPlace = sourceIndex >= 0 && (beforeIndex >= 0
-      ? beforeIndex === sourceIndex + 1
-      : !!afterId && storedIndex(afterId) === sourceIndex - 1)
-    if (alreadyInPlace) {
-      beforeId = undefined
-      afterId = undefined
+    if (allowReorder) {
+      // `tasks` is in stored order. If the task already sits right before
+      // beforeId (or right after afterId), Apps Script's moveRows rejects the
+      // no-op move, so only send the column change.
+      const storedIndex = (id) => tasks.findIndex(item => item.id === id)
+      const sourceIndex = storedIndex(movedTask.id)
+      const beforeIndex = beforeId ? storedIndex(beforeId) : -1
+      const alreadyInPlace = sourceIndex >= 0 && (beforeIndex >= 0
+        ? beforeIndex === sourceIndex + 1
+        : !!afterId && storedIndex(afterId) === sourceIndex - 1)
+      if (alreadyInPlace) {
+        beforeId = undefined
+        afterId = undefined
+      }
     }
 
     setColumns(committedColumns)
@@ -194,24 +244,30 @@ function WHLKanban({ board, source, columnNames, tasks, tasksUpdatedAt, users, b
 
   const handleEditTask = (newTask, callback) => {
     const existing = newTask?.id ? tasks.find((item) => item.id == newTask.id) : null
-    const prevLabels = parseLabels(existing?.labels)
-    const nextLabels = parseLabels(newTask?.labels)
+    const prevLabels = taskLabels(existing, { allowCommas: isGithub })
+    const nextLabels = taskLabels(newTask, { allowCommas: isGithub })
     const labelsChanged = existing
       ? (prevLabels.length !== nextLabels.length || prevLabels.some((label, i) => label !== nextLabels[i]))
       : nextLabels.length > 0
-    const otherFieldsChanged = !existing || ["title", "issueId", "des", "priority", "assignee"]
-      .some((field) => String(existing[field] ?? "") !== String(newTask?.[field] ?? ""))
+    const prevAssignees = taskAssignees(existing).join(",")
+    const nextAssignees = taskAssignees(newTask).join(",")
+    const otherFieldsChanged = !existing
+      || prevAssignees !== nextAssignees
+      || ["title", "issueId", "des", "priority", "assignee"]
+        .some((field) => String(existing[field] ?? "") !== String(newTask?.[field] ?? ""))
 
     const applyTask = (committedTask) => {
       if (newTask?.id) {
         return Object.fromEntries(Object.entries(columns).map(([name, items]) =>
           [name, items.map(f => f?.id == newTask.id ? { ...f, ...committedTask } : f).filter(matches)]))
       }
-      const firstColumn = columnNames[0]
-      return { ...columns, [firstColumn]: columns[firstColumn].concat([committedTask]).filter(matches) }
+      const targetColumn = committedTask.column || columnNames[0]
+      if (!columns[targetColumn]) return columns
+      return { ...columns, [targetColumn]: columns[targetColumn].concat([committedTask]).filter(matches) }
     }
 
     let task = newTask
+    let saveOptions
     if (!newTask?.id) {
       const firstColumn = columnNames[0]
       if (!columns[firstColumn]) {
@@ -219,11 +275,16 @@ function WHLKanban({ board, source, columnNames, tasks, tasksUpdatedAt, users, b
         callback?.(false)
         return
       }
-      task = { ...newTask, id: crypto.randomUUID().split('-')[0], column: firstColumn }
+      if (source?.serverAssignedId) {
+        task = { ...newTask, id: null, column: firstColumn }
+        saveOptions = { isNew: true }
+      } else {
+        task = { ...newTask, id: crypto.randomUUID().split('-')[0], column: firstColumn }
+      }
     }
 
     write.mutate(
-      { op: "saveTask", payload: task },
+      { op: "saveTask", payload: task, options: saveOptions },
       {
         onSuccess: (result) => {
           if (labelsChanged && result?.supportsLabels === false) {
@@ -236,9 +297,10 @@ function WHLKanban({ board, source, columnNames, tasks, tasksUpdatedAt, users, b
             callback?.(otherFieldsChanged)
             return
           }
-          setColumns(applyTask(task))
+          const committed = result?.task || task
+          setColumns(applyTask(committed))
           callback?.(true)
-          onSaved(task)
+          onSaved(committed)
         },
         onError: () => callback?.(false),
       }
@@ -252,7 +314,11 @@ function WHLKanban({ board, source, columnNames, tasks, tasksUpdatedAt, users, b
     write.mutate(
       { op: "deleteTask", payload: taskId },
       {
-        onSuccess: () => (setColumns(newColumns), callback?.(true), onSaved()),
+        onSuccess: () => (
+          setColumns(newColumns),
+          callback?.(true),
+          onSaved(null, isGithub ? translate("github.task.closedToast") : undefined)
+        ),
         onError: () => callback?.(false),
       }
     )
@@ -265,6 +331,7 @@ function WHLKanban({ board, source, columnNames, tasks, tasksUpdatedAt, users, b
         value={columns}
         onValueChange={setColumns}
         onMove={handleMoveTask}
+        allowReorder={allowReorder}
         getItemValue={(item) => item.id}
         className="h-full min-h-0"
       >
@@ -281,6 +348,7 @@ function WHLKanban({ board, source, columnNames, tasks, tasksUpdatedAt, users, b
               total={filtering ? totals[columnValue] : undefined}
               disabled={disabled || write.isPending}
               locked={locked}
+              readOnly={readOnly}
               boardLabels={boardLabels}
               activeLabel={filter.label}
               onLabelClick={onToggleLabel}
@@ -314,7 +382,7 @@ function WHLKanban({ board, source, columnNames, tasks, tasksUpdatedAt, users, b
       </Kanban>}
       {/* Same dialog as the rest of the app: ✕ in the title row, buttons in the
           footer; a click outside doesn't close it, Esc does. */}
-      {!!dialogProps.open &&
+      {!!dialogProps.open && !readOnly &&
         <AppDialog
           open={dialogProps.open}
           title={dialogProps.task?.id ? t("task.edit") : t("task.create")}
@@ -328,8 +396,14 @@ function WHLKanban({ board, source, columnNames, tasks, tasksUpdatedAt, users, b
               users={users}
               boardLabels={boardLabels}
               allLabels={allLabels}
+              board={board}
               boardId={board?.id}
               canUploadImages={board?.type === "local"}
+              isGithub={isGithub}
+              showPriority={showPriority}
+              multiAssignee={multiAssignee}
+              supportsIssueIdEdit={supportsIssueIdEdit}
+              hiddenLabels={hiddenLabels}
               onClose={() => setDialog({ open: false })}
               onOk={handleEditTask}
               onDel={handleDelete}

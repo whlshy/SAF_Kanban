@@ -134,12 +134,12 @@ pub fn skill_md(cli: &Path, data_dir: &Path) -> String {
 
 const SKILL: &str = r#"---
 name: saf-kanban
-description: Read and change the user's SAF Kanban boards (看板) — both local boards on this computer and Google Sheet boards — list boards, look at tasks, add, edit, move or delete tasks, and manage boards. Use when the user mentions SAF Kanban, their kanban board, or tasks and to-dos on a board.
+description: Read and change the user's SAF Kanban boards (看板) — local boards on this computer, Google Sheet boards, and GitHub Issues boards — list boards, look at tasks, add, edit, move or delete tasks, and manage boards. Use when the user mentions SAF Kanban, their kanban board, or tasks and to-dos on a board.
 ---
 
 # SAF Kanban
 
-SAF Kanban keeps local boards as files on this computer and shares Google Sheet board settings in the same data folder. Read and change them with its command-line tool. It works whether or not the SAF Kanban desktop app is open; when the app is open, its window shows changes within a second. Google Sheet boards require Apps Script v5 or newer (v6+ for task labels, v7+ for auto-syncing and editing board preset labels).
+SAF Kanban keeps local boards as files on this computer and shares Google Sheet (`sheets.json`) and GitHub Issues (`github.json`) board settings in the same data folder. Read and change them with its command-line tool. It works whether or not the SAF Kanban desktop app is open; when the app is open, its window shows changes within a second. Google Sheet boards require Apps Script v5 or newer (v6+ for task labels, v7+ for auto-syncing and editing board preset labels).
 
 The tool is this command (keep the quotes):
 
@@ -152,47 +152,48 @@ Below it is written as `saf-kanban-cli`; always type the full command above inst
 ## Commands
 
 ```
-saf-kanban-cli boards                     List local and Google Sheet boards
+saf-kanban-cli boards                     List local, Google Sheet, and GitHub boards (never prints secrets)
 saf-kanban-cli board <board> [--column C] [--limit N]
                                           Columns with their tasks in order, assignees, and preset labels
 saf-kanban-cli tasks <board> [--column C] [--assignee A] [--priority P] [--label L] [--search WORDS]
                      [--since TIME] [--until TIME] [--limit N]
                                           Find tasks (--assignee "" finds unassigned; --label "" or __unlabeled__ finds unlabeled)
-saf-kanban-cli task <board> <task>        One task, with its whole description
-saf-kanban-cli add <board> <title> [--column C] [--priority P] [--assignee A] [--issue ID] [--labels A,B]
+saf-kanban-cli task <board> <task>        One task, with its whole description (use issue number e.g. 42 or #42 on GitHub)
+saf-kanban-cli add <board> <title> [--column C] [--priority P] [--assignee A | --assignees A,B] [--issue ID] [--labels A,B]
                    [--description TEXT | --description-file FILE]
                                           Add a task at the end of a column (default: the first)
-saf-kanban-cli edit <board> <task> [--title T] [--priority P] [--assignee A] [--issue ID]
-                    [--labels A,B] [--add-label L] [--remove-label L]
+saf-kanban-cli edit <board> <task> [--title T] [--priority P]
+                    [--assignee A | --assignees A,B | --add-assignee U | --remove-assignee U]
+                    [--issue ID] [--labels A,B] [--add-label L] [--remove-label L]
                     [--description TEXT | --description-file FILE |
                      --append-description TEXT | --append-description-file FILE]
                                           Change some fields; an empty value ("") clears one
 saf-kanban-cli move <board> <task>... <column> [--before TASK | --after TASK]
                                           Move one or more tasks to a column, optionally next to another
-saf-kanban-cli delete <board> <task>      Delete a task (it is kept in the deleted tasks)
-saf-kanban-cli deleted <board>            Deleted tasks, newest first, with their ids
+saf-kanban-cli delete <board> <task>      Delete a task (or close as not_planned on GitHub; alias: `close`)
+saf-kanban-cli deleted <board>            Deleted tasks (or closed issues on GitHub), newest first, with their ids
 saf-kanban-cli restore <board> <task> [--column C] [--before TASK | --after TASK]
-                                          Put a deleted task back as it was: same id and
-                                          contents, in its old column and place
+                                          Restore a deleted task (or reopen a closed issue on GitHub; alias: `reopen`)
 saf-kanban-cli attach <board> <image-file>
                                           Attach a PNG/JPEG/WebP/GIF image to a local board and
                                           print its Markdown snippet (![name](attachment:...))
 saf-kanban-cli new-board <name> [--columns A,B,C] [--users A,B] [--labels "bug:red,feat:blue"] [--issue-link URL]
                          [--sheet URL|ID] [--script URL|ID] [--user NAME]
-                                          Create a local board, or add a Google Sheet board (--script)
+                         [--repo owner/repo|URL] [--token PAT | --token-env ENV] [--closed-limit N] [--sort-by updated|created|number]
+                                          Create a local board, Google Sheet board (--script), or GitHub board (--repo)
 saf-kanban-cli edit-board <board> [--name N] [--columns A,B,C] [--rename OLD=NEW] [--users A,B]
                           [--labels "bug:red,feat:blue"] [--rename-label OLD=NEW]
                           [--issue-link URL] [--sheet URL|ID] [--script URL|ID] [--user NAME]
-                                          --columns and --users are local boards only; --labels and --rename-label
-                                          also work on Google Sheet boards (Apps Script v7+)
-saf-kanban-cli delete-board <board>       Delete a local board, or remove a Google Sheet board from the list
+                          [--repo owner/repo|URL] [--token PAT | --token-env ENV] [--closed-limit N] [--sort-by updated|created|number]
+                                          Update board settings; --labels/--rename-label work on local, Sheet (v7+), and GitHub
+saf-kanban-cli delete-board <board>       Delete a local board, or remove a Google Sheet / GitHub board from the list
 saf-kanban-cli import <file> [--password PWD]
-                                          Import exported Google Sheet settings or a local board JSON
-saf-kanban-cli export [board...] [--sheets] [--out FILE] [--password PWD]
-                                          Export a local board or Google Sheet settings
+                                          Import exported Sheet/GitHub settings (plain or encrypted) or a local board JSON
+saf-kanban-cli export [board...] [--sheets] [--github] [--out FILE] [--password PWD]
+                                          Export a local board, or Sheet/GitHub settings (plain strips GitHub tokens)
 ```
 
-- `<board>` is a board's id or its exact name. `<task>` is a task id, shown in brackets like `[3f9a1c2e]`.
+- `<board>` is a board's id or its exact name. `<task>` is a task id, shown in brackets like `[3f9a1c2e]` (or an issue number like `42` / `#42` on GitHub boards).
 - Add `--json` to any command to get JSON instead of text.
 - To add notes to an existing description without replacing it, use `--append-description` (or `--append-description-file`): it appends after a blank line safely under the lock.
 - For a description with several lines, pass `--description -` (or `--append-description -`) to read from standard input, or `--description-file FILE` / `--append-description-file FILE` to read from a file. **In PowerShell, write the text to a temporary file and use `--description-file` / `--append-description-file` instead of piping through standard input**, to avoid PowerShell pipeline encoding issues.
@@ -201,13 +202,18 @@ saf-kanban-cli export [board...] [--sheets] [--out FILE] [--password PWD]
 ## How boards work
 
 - Start with `boards`, then `board <board>`: it shows the column names, each column's tasks in order, the assignee names, and any preset labels. Use those exact names.
-- Each task is in one column. Priorities are `high`, `medium` and `low`.
+- Each task is in one column. Priorities on local & Google Sheet boards are `high`, `medium` and `low`.
+- **GitHub Issues boards**:
+  - Backed by a single repository's Issues (Pull Requests are filtered out automatically). Without a token, public repos open in read-only mode.
+  - Columns map via status labels + issue state (default: `Todo` = open with no status label, `In Progress` = `status:in-progress`, `In Review` = `status:review`, `Done` = closed as `completed`). Column status labels are hidden from regular labels and swapped automatically on `move`.
+  - GitHub boards **do not use Priority** (`--priority` is rejected; use native GitHub `--labels`) and **support multiple assignees** (`--assignees a,b`, `--add-assignee`, `--remove-assignee`). Issue numbers (`#123`) are assigned by GitHub (`--issue` is rejected). Intra-column ordering (`--before`/`--after`) is not supported.
+  - `delete` (or `close`) closes an issue as `not_planned`; `deleted` lists closed issues and `restore` (or `reopen`) reopens an issue into the board.
 - Task descriptions are rendered as GitHub Flavored Markdown (headings, lists, checklists `- [ ]`, tables, code blocks, links, and ```` ```mermaid ```` diagrams) in the web and desktop UI; `task` still prints the raw text for easy reading and editing. On local boards, run `attach <board> <image-file>` to store a PNG/JPEG/WebP/GIF (up to 10 MB) locally and embed its `![name](attachment:...)` snippet in a task description.
-- Labels are hybrid and synced: tasks can use the board's preset labels or any new label name (matched case-insensitively, comma-separated). Saving a new label on a task automatically adds it to the board's global preset labels (local boards and Google Sheet boards with Apps Script v7+) with a deterministic color. On `edit`, prefer `--add-label` / `--remove-label` when adding or removing individual labels so existing labels aren't overwritten (`--labels` replaces the entire label list; `--labels ""` clears all labels).
+- Labels are hybrid and synced: tasks can use the board's preset labels or any new label name (matched case-insensitively, comma-separated). Saving a new label on a task automatically adds it to the board's global preset labels (local boards, Google Sheet boards with Apps Script v7+, and GitHub repos) with a deterministic color. On `edit`, prefer `--add-label` / `--remove-label` when adding or removing individual labels so existing labels aren't overwritten (`--labels` replaces the entire label list; `--labels ""` clears all labels).
 - Preset label colors accept these 10 palette names — `red`, `orange`, `amber`, `green`, `teal`, `blue`, `indigo`, `purple`, `pink`, `gray` — or a `#RRGGBB` hex code (omit the color for an automatic deterministic color).
 - Removing a preset label via `edit-board --labels` is rejected (`LABEL_IN_USE`) if any task on the board still uses it; remove it from those tasks first (or rename it with `--rename-label OLD=NEW`, which updates all tasks).
 - For local boards, `--rename OLD=NEW` renames a column and its tasks follow it (a column that still has tasks can't be removed). For Google Sheet boards, columns and assignees are managed in the spreadsheet's `columns` and `users` tabs, while preset labels can be edited with `edit-board --labels` / `--rename-label` (requires Apps Script v7+; task labels require v6+).
-- Ask the user before deleting tasks, deleting boards (`delete-board`), removing columns, or renaming boards.
-- A deleted task can be put back with `restore`, exactly as it was. If a task was deleted by mistake, restore it (find its id with `deleted`) instead of adding it again with `add`, which would make a different task. If its column was removed since, pass `--column`.
-- When a command fails it says why (an unknown column, a task id that doesn't exist, an older Apps Script version, ...) and exits with a non-zero status; fix the command and try again.
+- Ask the user before deleting/closing tasks, deleting boards (`delete-board`), removing columns, or renaming boards.
+- A deleted task (or closed GitHub issue) can be put back with `restore` (or `reopen`). If a task was deleted by mistake, restore it (find its id with `deleted`) instead of adding it again with `add`, which would make a different task. If its column was removed since, pass `--column`.
+- When a command fails it says why (an unknown column, a task id that doesn't exist, an older Apps Script version, read-only GitHub board, ...) and exits with a non-zero status; fix the command and try again.
 "#;
