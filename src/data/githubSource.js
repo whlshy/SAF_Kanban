@@ -18,9 +18,15 @@ import {
   sortGithubTasks,
   stripStatusLabels,
 } from './githubFormat.js'
+import { withOfflineCopy } from './offlineCopy.js'
 
 // Data source adapter for GitHub Issues boards (`type: "github"`).
 // Uses strictly relative `.js` imports so `node --test` runs natively in Node.
+
+// Where a repository's offline copies are kept (see offlineCopy.js): their
+// keys are "github|" + the source key, which starts with "owner/repo|".
+export const offlineCopyPrefix = (owner, repo) =>
+  `github|${String(owner || "").toLowerCase()}/${String(repo || "").toLowerCase()}|`
 
 function tokenFingerprint(token) {
   if (!token) return "ro"
@@ -452,6 +458,9 @@ export const createGitHubSource = (board = {}, options = {}) => {
     }
   }
 
+  // Without a connection the board shows what it loaded last time.
+  const kept = (name, load) => (ready ? withOfflineCopy(`github|${key}|${name}`, load) : load)
+
   return {
     type: "github",
     key,
@@ -465,10 +474,10 @@ export const createGitHubSource = (board = {}, options = {}) => {
     serverAssignedId: true,
     hiddenLabels,
     loadColumns,
-    loadTasks,
-    loadUsers,
-    loadLabels,
-    loadHistory,
+    loadTasks: kept("tasks", loadTasks),
+    loadUsers: kept("users", loadUsers),
+    loadLabels: kept("labels", loadLabels),
+    loadHistory: kept("history", loadHistory),
     saveTask,
     moveTask,
     deleteTask,

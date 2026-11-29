@@ -5,6 +5,8 @@ import { useSearchParams } from 'react-router-dom'
 import { t } from '@/i18n'
 import { localAvailable, localRequest, onLocalChange } from '@/data/localApi'
 import { normalizeGithubBoard, normalizeGithubRepoInput } from '@/data/githubFormat'
+import { forgetOfflineCopies } from '@/data/offlineCopy'
+import { offlineCopyPrefix } from '@/data/githubSource'
 
 // Each board is one set of settings pointing at its own backend (Google Sheet,
 // GitHub repository, or local desktop file). Web boards live in localStorage
@@ -448,6 +450,8 @@ export function useBoards() {
       return localRequest("DELETE", `/boards/${id}`).then(reloadLocalBoards).then(next)
     }
     if (target?.type === "github") {
+      // What it kept for offline use goes with it.
+      forgetOfflineCopies(offlineCopyPrefix(target.owner, target.repo))
       const promise = persistGithub((prev) => prev.filter((b) => b.id !== id))
       if (promise) return promise.then(next)
       next()
