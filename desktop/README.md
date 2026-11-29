@@ -2,6 +2,9 @@
 
 繁體中文 | [English](README.en.md)
 
+[![Desktop / CLI 版本](https://img.shields.io/github/v/release/whlshy/SAF_Kanban?filter=desktop-v*&label=Desktop%20%2F%20CLI&color=0f766e)](https://github.com/whlshy/SAF_Kanban/releases/latest)
+[![Web 版本](https://img.shields.io/github/package-json/v/whlshy/SAF_Kanban?label=Web&color=2563eb)](../CHANGELOG.md)
+
 讓 SAF Kanban 在自己的電腦上運作：本機看板存成 JSON 檔案（不需網路即可完整讀寫），並共用 Google Sheet 看板（Apps Script v5+）與 GitHub Issues 看板清單；內建 CLI、AI Agent Skill、MCP 與 HTTP API，可選擇安裝 Windows 桌面版或免安裝桌面版的跨平台純 CLI。
 
 **[下載安裝檔與純 CLI](https://github.com/whlshy/SAF_Kanban/releases)** ｜ **[返回主文件](../README.md)** ｜ **[版本紀錄](../CHANGELOG.md)**

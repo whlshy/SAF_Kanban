@@ -2,6 +2,9 @@
 
 [繁體中文](README.md) | English
 
+[![Desktop / CLI version](https://img.shields.io/github/v/release/whlshy/SAF_Kanban?filter=desktop-v*&label=Desktop%20%2F%20CLI&color=0f766e)](https://github.com/whlshy/SAF_Kanban/releases/latest)
+[![Web version](https://img.shields.io/github/package-json/v/whlshy/SAF_Kanban?label=Web&color=2563eb)](../CHANGELOG.en.md)
+
 Run SAF Kanban directly on your computer: local boards are stored as JSON files with full offline read/write, and Google Sheet (Apps Script v5+) and GitHub Issues board settings are shared in the same data folder. Choose either the Windows desktop app (GUI + CLI + MCP + HTTP API) or the cross-platform standalone CLI (Windows / macOS / Linux).
 
 **[Download Desktop App & CLI](https://github.com/whlshy/SAF_Kanban/releases)** ｜ **[Back to Main README](../README.en.md)** ｜ **[Changelog](../CHANGELOG.en.md)**
