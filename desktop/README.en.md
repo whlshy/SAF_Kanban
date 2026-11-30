@@ -136,7 +136,7 @@ saf-kanban-cli edit-board <board> [--name N] [--columns A,B,C] [--rename OLD=NEW
                           [--closed-limit N] [--sort-by updated|created|number]
 saf-kanban-cli delete-board <board>       Delete a local board (to trash/), or remove a Google Sheet / GitHub board from the list
 saf-kanban-cli deleted-boards             Deleted local boards (in trash/), newest first
-saf-kanban-cli restore-board <deleted>    Bring a deleted local board back with its tasks and attachments (old id, name, or an entry from deleted-boards)
+saf-kanban-cli restore-board <deleted>    Bring a deleted local board back with its tasks and attachments (old id, name, or an entry from deleted-boards; numbered if another board has its name)
 saf-kanban-cli attach <board> <image-file>
                                           Attach an image to a local board and print its Markdown snippet (PNG/JPEG/WebP/GIF, max 10 MB)
 saf-kanban-cli import <file> [--password PWD]
@@ -198,7 +198,7 @@ Default data folder: `%APPDATA%\SAF Kanban` on Windows (`~/.local/share/saf-kanb
 | `attachments/<board-id>/` | Image attachments uploaded or pasted into a local board (deduplicated by SHA-256 prefix) |
 | `sheets.json` | Google Sheet board list shared between the desktop app and CLI (`0600` on Unix) |
 | `github.json` | GitHub Issues board list shared between the desktop app and CLI (includes PATs and column mappings, `0600` on Unix) |
-| `trash/` | Deleted local board files and their attachment folders are moved here instead of permanently erased |
+| `trash/` | Deleted local board files and their attachment folders are moved here instead of permanently erased; restore or permanently delete them from "Deleted boards" in the board menu |
 | `config.json` | API token |
 | `boards.lock` | Cross-process file lock for safe concurrent writes |
 | `server.json` | Active server port for `mcp` bridge discovery |
@@ -240,6 +240,9 @@ Base URL: `http://127.0.0.1:41952/api` (JSON request/response, requires `Authori
 | `POST /boards/{board}/tasks/{task}/move` | Move column and position (`column`, `beforeId`, `afterId`) |
 | `GET /boards/{board}/history` | Deleted tasks, newest first |
 | `POST /boards/{board}/history/{task}/restore` | Restore in place (optional `column`, `beforeId`, `afterId`) |
+| `GET /deleted-boards` | Deleted local boards (in `trash/`), newest first |
+| `POST /deleted-boards/{entry}/restore` | Bring a deleted local board back with its tasks and attachments; numbered if another board has its name |
+| `DELETE /deleted-boards/{entry}` | Delete permanently, with its kept attachments |
 | `GET /events` | Real-time change stream (SSE; also accepts `?token=<TOKEN>`) |
 | `GET /connection` | API/MCP URLs, data directory, and executable paths |
 | `GET /skill` / `POST /skill` | Get `SKILL.md` & install status / install or update skill (optional `{"agents": "antigravity"|"claude"|"agents"}`) |

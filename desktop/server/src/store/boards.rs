@@ -9,8 +9,8 @@ use crate::error::{ApiError, ApiResult};
 use crate::model::{Board, BoardInfo, FILE_VERSION};
 
 use super::{
-    clean_label_defs, clean_labels, clean_names, new_id, now, valid_id, BoardPatch, NewBoard,
-    Store, DEFAULT_COLUMNS, DEFAULT_PRIORITY,
+    clean_label_defs, clean_labels, clean_names, new_id, now, unique_title, valid_id, BoardPatch,
+    NewBoard, Store, DEFAULT_COLUMNS, DEFAULT_PRIORITY,
 };
 
 impl Store {
@@ -286,12 +286,13 @@ pub struct DeletedBoard {
     pub has_attachments: bool,
 }
 
-/// A board brought back from the trash, and the id it had before.
+/// A board brought back from the trash, and the id and name it had before.
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RestoredBoard {
     pub board: BoardInfo,
     pub original_id: String,
+    pub original_title: String,
 }
 
 /// Splits a trash entry, `<id>-<stamp>` where the stamp is the deletion time
@@ -372,7 +373,9 @@ impl Store {
 
     /// Brings a deleted local board back as it was, with its tasks, deleted
     /// tasks and attachments. It keeps its id unless another board has that
-    /// id by now; then it gets a new one, and no board is ever replaced.
+    /// id by now; then it gets a new one, and no board is ever replaced. When
+    /// another board shows the same name, it is numbered like a new board:
+    /// "Home" comes back as "Home (1)".
     pub fn restore_board(&self, entry: &str) -> ApiResult<RestoredBoard> {
         if !valid_entry(entry) {
             return Err(ApiError::deleted_board_not_found(entry));
@@ -380,6 +383,7 @@ impl Store {
         let (original_id, _) =
             split_trash_entry(entry).ok_or_else(|| ApiError::deleted_board_not_found(entry))?;
         let original_id = original_id.to_string();
+        let taken = self.board_titles()?;
         let restored = {
             let _guard = self.writing()?;
             let trash = self.dir.join("trash");
@@ -400,6 +404,8 @@ impl Store {
                 id = new_id();
             }
             board.id = id.clone();
+            let original_title = board.title.clone();
+            board.title = unique_title(&board.title, &taken, "");
             self.write(&board)?;
             fs::remove_file(&file).map_err(ApiError::storage)?;
 
@@ -425,10 +431,49 @@ impl Store {
             RestoredBoard {
                 board: BoardInfo::from(&board),
                 original_id,
+                original_title,
             }
         };
         self.announce("boards", Some(&restored.board.id));
         Ok(restored)
+    }
+
+    /// Removes a deleted local board for good: its file in the trash folder
+    /// and the attachments kept with it.
+    pub fn purge_deleted_board(&self, entry: &str) -> ApiResult<()> {
+        if !valid_entry(entry) {
+            return Err(ApiError::deleted_board_not_found(entry));
+        }
+        {
+            let _guard = self.writing()?;
+            let trash = self.dir.join("trash");
+            match fs::remove_file(trash.join(format!("{entry}.json"))) {
+                Ok(()) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                    return Err(ApiError::deleted_board_not_found(entry))
+                }
+                Err(error) => return Err(ApiError::storage(error)),
+            }
+            let kept = trash.join("attachments").join(entry);
+            if kept.is_dir() {
+                fs::remove_dir_all(&kept).map_err(ApiError::storage)?;
+            }
+        }
+        self.announce("boards", None);
+        Ok(())
+    }
+
+    /// The names the board menu shows: local, Google Sheet and GitHub boards.
+    fn board_titles(&self) -> ApiResult<HashSet<String>> {
+        let local = self.list_boards()?.into_iter().map(|board| board.title);
+        let sheets = self.list_sheets()?.into_iter().map(|board| board.title);
+        let github = self.list_github()?.into_iter().map(|board| board.title);
+        Ok(local
+            .chain(sheets)
+            .chain(github)
+            .map(|title| title.trim().to_string())
+            .filter(|title| !title.is_empty())
+            .collect())
     }
 }
 

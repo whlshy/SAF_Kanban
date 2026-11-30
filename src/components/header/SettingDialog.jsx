@@ -35,6 +35,7 @@ import {
   parseGithubRepo,
 } from '@/data/githubFormat'
 import { exportLocalBoard } from './BoardTransfer'
+import { offerUndo } from './DeletedBoardsDialog'
 import { sheetTimeToIso } from '@/lib/createdAt'
 import { hashLabelColor, normalizeLabelDefs, taskLabels } from '@/lib/labels'
 import { ScriptVersionStatus } from '@/components/content/ScriptUpdateNotice'
@@ -79,7 +80,7 @@ function mergeTaskLabels(defs = [], tasks = [], { allowCommas = false } = {}) {
 }
 
 const SettingDialog = ({ closeDialog }) => {
-  const { currentBoard, updateCurrentBoard, deleteBoard, addBoard } = useBoards()
+  const { currentBoard, updateCurrentBoard, deleteBoard, addBoard, restoreBoard } = useBoards()
   const { setAlert } = useAlertStore()
   const queryClient = useQueryClient()
   const tHook = useT()
@@ -176,8 +177,10 @@ const SettingDialog = ({ closeDialog }) => {
     handleAgree: async (callback) => {
       callback?.()
       try {
-        await deleteBoard(currentBoard.id)
+        const deleted = await deleteBoard(currentBoard.id)
         closeDialog?.()
+        // A local board waits in the trash folder: offer to bring it back.
+        if (isLocal) offerUndo(deleted, restoreBoard)
       } catch (error) {
         showError(error)
       }

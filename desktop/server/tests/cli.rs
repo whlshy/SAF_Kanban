@@ -883,6 +883,15 @@ fn a_deleted_local_board_can_be_brought_back() {
     assert!(titles.contains(&"另一個".to_string()) && titles.contains(&"家裡".to_string()), "{titles:?}");
     assert!(dir.join("attachments").join(&new_id).join(&filename).is_file());
 
+    // Its name taken meanwhile: it is numbered, like a new board would be.
+    ok(dir, &["delete-board", &new_id]);
+    ok(dir, &["new-board", "家裡"]);
+    let restored = ok(dir, &["restore-board", &new_id]);
+    assert_eq!(
+        restored,
+        format!("Restored local board [{new_id}] 家裡 (1) with 2 tasks. Another board is called 家裡 now, so it was renamed.")
+    );
+
     // Nothing to bring back: says so, and what there is.
     let missing = run_in(dir, &["restore-board", "花園"], None);
     assert_eq!(missing.status.code(), Some(1));

@@ -174,6 +174,73 @@ async fn a_board_can_be_created_changed_and_removed() {
 }
 
 #[tokio::test]
+async fn a_deleted_board_can_be_brought_back_or_removed_for_good() {
+    let app = app();
+    assert_eq!(app.get("/api/deleted-boards").await, json!([]));
+
+    let (_, home) = app
+        .call(Method::POST, "/api/boards", json!({ "title": "Home" }))
+        .await;
+    let home_id = home["id"].as_str().unwrap().to_string();
+    app.task(&home_id, json!({ "title": "Milk" })).await;
+    let (status, _) = app
+        .call(Method::DELETE, &format!("/api/boards/{home_id}"), Value::Null)
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+
+    let deleted = app.get("/api/deleted-boards").await;
+    assert_eq!(deleted.as_array().unwrap().len(), 1);
+    assert_eq!(deleted[0]["id"], home_id.as_str());
+    assert_eq!(deleted[0]["title"], "Home");
+    assert_eq!(deleted[0]["taskCount"], 1);
+    assert_eq!(deleted[0]["hasAttachments"], false);
+    let entry = deleted[0]["entry"].as_str().unwrap().to_string();
+
+    // Another board took its name meanwhile: it comes back numbered.
+    app.call(Method::POST, "/api/boards", json!({ "title": "Home" }))
+        .await;
+    let (status, restored) = app
+        .call(
+            Method::POST,
+            &format!("/api/deleted-boards/{entry}/restore"),
+            Value::Null,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{restored}");
+    assert_eq!(restored["board"]["id"], home_id.as_str());
+    assert_eq!(restored["board"]["title"], "Home (1)");
+    assert_eq!(restored["originalTitle"], "Home");
+    assert_eq!(app.titles(&home_id, "").await, ["Milk"]);
+    assert_eq!(app.get("/api/deleted-boards").await, json!([]));
+
+    // Removed for good: gone from the trash folder, and can't come back.
+    app.call(Method::DELETE, &format!("/api/boards/{home_id}"), Value::Null)
+        .await;
+    let entry = app.get("/api/deleted-boards").await[0]["entry"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let (status, _) = app
+        .call(Method::DELETE, &format!("/api/deleted-boards/{entry}"), Value::Null)
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(app.get("/api/deleted-boards").await, json!([]));
+    assert!(!app.dir.join("trash").join(format!("{entry}.json")).exists());
+    for (method, path) in [
+        (Method::POST, format!("/api/deleted-boards/{entry}/restore")),
+        (Method::DELETE, format!("/api/deleted-boards/{entry}")),
+        (Method::DELETE, "/api/deleted-boards/..%2Fboards%2Fx".to_string()),
+    ] {
+        let (status, body) = app.call(method, &path, Value::Null).await;
+        assert_eq!(
+            (status, code(&body)),
+            (StatusCode::NOT_FOUND, "DELETED_BOARD_NOT_FOUND"),
+            "{path}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn tasks_can_be_created_edited_and_deleted() {
     let app = app();
     let board = app.board().await;

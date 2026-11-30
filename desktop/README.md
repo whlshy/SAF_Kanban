@@ -136,7 +136,7 @@ saf-kanban-cli edit-board <看板> [--name N] [--columns A,B,C] [--rename 舊=�
                           [--closed-limit N] [--sort-by updated|created|number]
 saf-kanban-cli delete-board <看板>        刪除本機看板（移至 trash/），或從清單移除 Google Sheet／GitHub 看板（不動雲端資料）
 saf-kanban-cli deleted-boards             列出已刪除（在 trash/ 裡）的本機看板，新的在前
-saf-kanban-cli restore-board <已刪除的看板> 救回本機看板，連同任務和附件（可用原 ID、名稱或 deleted-boards 的項目指定）
+saf-kanban-cli restore-board <已刪除的看板> 救回本機看板，連同任務和附件（可用原 ID、名稱或 deleted-boards 的項目指定；已有同名看板時自動加編號）
 saf-kanban-cli attach <看板> <圖片檔>     附加圖片到本機看板並回傳 Markdown 語法（支援 PNG/JPEG/WebP/GIF，上限 10 MB）
 saf-kanban-cli import <檔案> [--password 密碼]
                                           匯入網頁／桌面版匯出的設定檔（Google Sheet／GitHub，支援明文與加密檔）或單一本機看板
@@ -197,7 +197,7 @@ saf-kanban-cli skill [--install [--target agents|claude|antigravity] | --into �
 | `attachments/<看板 ID>/` | 本機看板上傳或貼上的圖片附件（以 SHA-256 前 16 碼命名去重） |
 | `sheets.json` | 桌面版與 CLI 共用的 Google Sheet 看板設定清單（Unix 權限 `0600`） |
 | `github.json` | 桌面版與 CLI 共用的 GitHub Issues 看板設定清單（含 PAT 與欄位對應，Unix 權限 `0600`） |
-| `trash/` | 刪除的本機看板與其圖片附件會移到此處保留，不會直接消失 |
+| `trash/` | 刪除的本機看板與其圖片附件會移到此處保留，不會直接消失；可從看板選單的「已刪除的看板」還原或永久刪除 |
 | `config.json` | API 權杖 |
 | `boards.lock` | 多程式並發寫入用的檔案鎖 |
 | `server.json` | 伺服器目前連接埠（供 `mcp` 模式自動偵測） |
@@ -239,6 +239,9 @@ saf-kanban-cli skill [--install [--target agents|claude|antigravity] | --into �
 | `POST /boards/{看板}/tasks/{任務}/move` | 移動欄位與位置（`column`、`beforeId`、`afterId`） |
 | `GET /boards/{看板}/history` | 已刪除的任務（由新到舊） |
 | `POST /boards/{看板}/history/{任務}/restore` | 原樣復原（可選帶 `column`、`beforeId`、`afterId`） |
+| `GET /deleted-boards` | 已刪除（在 `trash/` 裡）的本機看板，新的在前 |
+| `POST /deleted-boards/{項目}/restore` | 還原本機看板，連同任務和附件；已有同名看板時自動加編號 |
+| `DELETE /deleted-boards/{項目}` | 永久刪除，連同保留的附件 |
 | `GET /events` | 即時變更通知（SSE，亦接受 `?token=<權杖>`） |
 | `GET /connection` | API／MCP 位址、資料夾與執行檔路徑 |
 | `GET /skill` / `POST /skill` | 取得 `SKILL.md` 內容與安裝狀態／安裝或更新 skill（可選帶 `{"agents": "antigravity"|"claude"|"agents"}`） |

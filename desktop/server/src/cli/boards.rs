@@ -1114,5 +1114,11 @@ pub(super) fn cmd_restore_board(store: &Store, args: &Args) -> Result<String, Fa
             restored.original_id
         ));
     }
+    if board.title != restored.original_title.trim() {
+        line.push_str(&format!(
+            " Another board is called {} now, so it was renamed.",
+            restored.original_title.trim()
+        ));
+    }
     Ok(line)
 }

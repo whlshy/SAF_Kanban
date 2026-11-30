@@ -138,6 +138,18 @@ export default function ToastHost() {
             >
               <ToastIcon type={toast.type} />
               <div className="min-w-0 break-words leading-snug">{toast.content}</div>
+              {toast.action && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    message.destroy(toast.key)
+                    toast.action.onClick?.()
+                  }}
+                  className="-my-1 -mr-1.5 shrink-0 rounded px-2 py-1 font-medium text-[#1976d2] hover:bg-[#1976d2]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-[#58a6ff] dark:hover:bg-white/10"
+                >
+                  {toast.action.label}
+                </button>
+              )}
             </div>
           </div>
         </div>
