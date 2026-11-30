@@ -16,6 +16,31 @@
 | v2 | 1.5.0 | 刪除的 Task 保存到 `history` 工作表；寫入前確認連到的是看板設定的 Sheet；回傳錯誤代碼與版本號；新增 `action=info` |
 | v1 | 1.0.0 | 1.5.0 以前寫在 README 裡的版本 |
 
+## 1.26.0 與桌面版／CLI 0.11.0 — 2026-11-30
+
+桌面版 0.5.0 以上可直接於應用程式內更新，或到 [Releases](https://github.com/whlshy/SAF_Kanban/releases) 下載；純 CLI 版可透過一鍵安裝腳本升級。資料格式完全向下相容，**不需更新 Apps Script**。
+
+### 新增
+
+- **救回刪除的本機看板（桌面版與 CLI）**：
+  - **刪除後立即復原**：刪除本機看板後，上方提示「已刪除「家裡」」會附「**復原**」按鈕，停留 10 秒（滑鼠移上去會暫停），按下即救回並切換過去。
+  - **「已刪除的看板」清單**：trash 裡有看板時，左上角看板選單會多出「**已刪除的看板**」，列出名稱、任務數、有無附件與刪除時間，可逐一「**還原**」或「**永久刪除**」（會再確認一次）；不會自動清除。
+  - **同名自動編號**：還原時若已有同名看板，會照新增看板的規則改名為「家裡 (1)」並提示；原 ID 已被使用時改用新 ID，不會覆蓋任何看板。
+  - **CLI、HTTP API 與 AI Skill**：新增 `saf-kanban-cli deleted-boards`、`saf-kanban-cli restore-board <看板>`（可用原 ID、名稱或清單項目指定，支援 `--json`），以及 `GET /api/deleted-boards`、`POST /api/deleted-boards/{項目}/restore`、`DELETE /api/deleted-boards/{項目}`；Skill 會教 AI 誤刪時用 `restore-board` 救回，而不是重建。
+  - Google Sheet 與 GitHub 看板刪除只是移出清單、雲端資料不受影響，需要時重新加入即可。
+- **主動提醒更新 Apps Script（網頁版與桌面版）**：Google Sheet 看板的 Apps Script 版本較舊時，看板上方會提醒可以更新，列出更新後多出的功能並附「如何更新」連結，可選「不再提醒」；「設定」的部署 ID 下方也會顯示目前的 Script 版本。使用 Script 既有的版本查詢，每天最多檢查一次，不需要新版 Script。
+- **GitHub 看板離線檢視（網頁版與桌面版）**：斷線時顯示上次載入的任務、負責人、標籤與已關閉的 Issue（唯讀，最多保留 30 天）；刪除看板時一併清除它的離線資料。
+- **桌面版 Google Sheet 看板離線檢視**：桌面版的 Google Sheet 看板斷線時也能檢視上次載入的欄位、任務、負責人、標籤與已刪除的任務。
+
+### 改善
+
+- **桌面版「AI / API 連線」視窗精簡**：打開只顯示 Skill 安裝；看板資料夾、命令列路徑，以及 MCP、HTTP API 位址、權杖、三種 MCP 設定與「重新產生權杖」收進預設收合的「**進階**」。
+- **桌面版頁面加上 Content-Security-Policy**：只執行 App 自己的程式（內嵌程式以每次不同的 nonce 放行），資料只送往本機與看板用到的服務（Google Sheets、Apps Script、GitHub API），並禁止其他網頁用 iframe 嵌入。
+
+### 修正
+
+- Google Sheet 看板讀取標籤或已刪除任務失敗時，不再把空白結果存成離線資料、蓋掉先前正常的內容。
+
 ## 1.25.0 與桌面版／CLI 0.10.0 — 2026-11-29
 
 桌面版 0.5.0 以上可直接於應用程式內更新，或到 [Releases](https://github.com/whlshy/SAF_Kanban/releases) 下載；純 CLI 版可透過一鍵安裝腳本升級。資料格式完全向下相容，**不需更新 Apps Script**。

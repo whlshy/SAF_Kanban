@@ -38,9 +38,9 @@
 | --- | --- | --- | --- |
 | 資料存放 | 你自己的 Google Sheet | 本機 JSON 檔案＋共用 Google Sheet 清單 | 與桌面版共用同一份本機檔案與 Google Sheet 清單 |
 | 需要安裝嗎 | 不用，開網頁即可（也可安裝成 PWA） | 單一安裝檔（內含 GUI 與 CLI），免管理員權限 | 一行指令安裝單一執行檔，免裝桌面 App |
-| 離線使用 | 可唯讀檢視上次載入內容 | 本機看板**完全離線讀寫** | 本機看板**完全離線讀寫**（Sheet 看板需網路） |
+| 離線使用 | 可唯讀檢視上次載入內容（Sheet 與 GitHub 看板） | 本機看板**完全離線讀寫**；Sheet／GitHub 看板可唯讀檢視上次內容 | 本機看板**完全離線讀寫**（Sheet 看板需網路） |
 | AI Agent 整合 | 可搭配純 CLI 操作（需 Apps Script v5 或以上） | 支援 Claude Code、Codex、Cursor、Antigravity 等（Skill / CLI / MCP / HTTP API） | 支援 Claude Code、Codex、Cursor、Antigravity 等（Skill / CLI） |
-| 刪除復原 | 從歷史紀錄重新建立 | 本機看板可直接**原樣復原**到原欄位與原位置 | 本機與 Google Sheet（v5 或以上）看板皆可**原樣復原** |
+| 刪除復原 | 從歷史紀錄重新建立 | 本機看板可直接**原樣復原**到原欄位與原位置；刪除的本機看板也能從看板選單救回 | 本機與 Google Sheet（v5 或以上）看板皆可**原樣復原** |
 | 更新方式 | 網站更新後自動提示重新整理 | 0.5.0 起支援 **App 內一鍵檢查、驗證並安裝更新** | 重跑同一行安裝指令即可升級 |
 
 ---
@@ -171,13 +171,15 @@
 
 ### 安裝成應用程式（PWA）與離線使用
 - 支援 Chrome / Edge（電腦與 Android）從左上角選單點「安裝應用程式」，以及 iOS Safari 的「分享 → 加入主畫面」。
-- 離線時仍可開啟檢視上次載入的看板內容（唯讀，恢復連線後即可編輯）；網站有新版時上方會出現提示，按「重新整理」或重開所有分頁即可套用。
+- 離線時仍可開啟檢視上次載入的看板內容（Google Sheet 與 GitHub 看板皆可；唯讀，恢復連線後即可編輯）；網站有新版時上方會出現提示，按「重新整理」或重開所有分頁即可套用。
 
 ---
 
 ## 更新 Apps Script
 
 [`apps-script/Code.gs`](apps-script/Code.gs) 更新後，舊版 Script 仍可相容運作，但不會有新功能（各版差異見[版本紀錄](CHANGELOG.md#apps-script-版本)）。目前最新版（v7）提供：網頁設定與 CLI 編輯常用標籤／顏色與同步更名（`action=saveLabels`、禁止刪除使用中標籤）、任務新標籤自動同步至 `labels` 工作表，並包含既有 v6（任務標籤 `kanban` J 欄／`history` K 欄）、v5（CLI `doPost`、`action=read`、`action=restore`、`appendDes`）與 v4（刪除保留至 `history`、建立時間 H 欄、移入欄位時間 I 欄）等完整功能。
+
+Script 版本較舊時，看板上方會提醒可以更新，並列出更新後多出的功能；在「設定」的部署 ID 下方也能看到目前的 Script 版本。
 
 更新步驟（部署 ID 不會改變，SAF Kanban 設定不需修改）：
 
