@@ -1,9 +1,8 @@
 import React from 'react'
-import { Box, Button, DialogContent, IconButton, Link, Tab, Tabs, Typography } from '@mui/material'
-import { ContentCopy as CopyIcon, VisibilityOffOutlined as HideIcon, VisibilityOutlined as ShowIcon } from '@mui/icons-material'
+import { Box, Button, Collapse, DialogContent, IconButton, Link, Tab, Tabs, Typography } from '@mui/material'
+import { ContentCopy as CopyIcon, ExpandMore as ExpandIcon, VisibilityOffOutlined as HideIcon, VisibilityOutlined as ShowIcon } from '@mui/icons-material'
 import { message } from '@/lib/notify'
 
-import { DialogFooter } from '@/components/elements/dialog/Dialog'
 import { localRequest, localToken, setLocalToken } from '@/data/localApi'
 import { t as translate, useT } from '@/i18n'
 import { useAlertStore, useDialogStore } from '@/store'
@@ -11,10 +10,11 @@ import { useAlertStore, useDialogStore } from '@/store'
 const API_DOCS_URL = "https://github.com/whlshy/SAF_Kanban/blob/main/desktop/README.md#api"
 const MASK = "••••••••••••••••"
 
-// How to connect each kind of AI app. `token` is the real token or the mask.
-// The skill has a part of its own (SkillSetup).
-const SETUPS = [
-  { key: "skill" },
+// The skill (SkillSetup) is how AI agents are meant to connect. MCP and the
+// HTTP API are under "Advanced", for AI apps that can't run commands (such as
+// a chat in Claude Desktop) and for people's own programs. `token` is the real
+// token or the mask.
+const MCP_SETUPS = [
   {
     key: "claudeCode",
     text: ({ mcpUrl }, token) => `claude mcp add --transport http saf-kanban ${mcpUrl} --header "Authorization: Bearer ${token}"`,
@@ -160,7 +160,8 @@ const ConnectionDialog = () => {
   const [details, setDetails] = React.useState(null)
   const [token, setToken] = React.useState(localToken)
   const [showToken, setShowToken] = React.useState(false)
-  const [tab, setTab] = React.useState(SETUPS[0].key)
+  const [tab, setTab] = React.useState(MCP_SETUPS[0].key)
+  const [advanced, setAdvanced] = React.useState(false)
 
   React.useEffect(() => {
     localRequest("GET", "/connection").then(setDetails, showError)
@@ -182,44 +183,67 @@ const ConnectionDialog = () => {
     },
   })
 
-  const setup = SETUPS.find((each) => each.key === tab)
+  const setup = MCP_SETUPS.find((each) => each.key === tab)
 
   return (
     <DialogContent>
       <Typography variant="body2" sx={{ mb: 2 }}>{t("connection.intro")}</Typography>
       {details && (
         <>
-          <Row label={t("connection.mcpUrl")} value={details.mcpUrl} />
-          <Row label={t("connection.apiUrl")} value={details.apiUrl} />
-          <Row label={t("connection.token")} value={token} shown={showToken ? token : MASK}>
-            <IconButton size="small" onClick={() => setShowToken((shown) => !shown)} aria-label={t(showToken ? "connection.hideToken" : "connection.showToken")} title={t(showToken ? "connection.hideToken" : "connection.showToken")}>
-              {showToken ? <HideIcon sx={{ fontSize: 16 }} /> : <ShowIcon sx={{ fontSize: 16 }} />}
-            </IconButton>
-          </Row>
-          <Row label={t("connection.dataDir")} value={details.dataDir} />
-          {details.cli && <Row label={t("connection.cli")} value={details.cli} />}
+          <Typography variant="subtitle2">{t("connection.setup.skill")}</Typography>
+          <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5, mb: 1 }}>
+            {t("connection.setup.skill.hint")}
+          </Typography>
+          <SkillSetup />
 
-          <Typography variant="subtitle2" sx={{ mt: 3 }}>{t("connection.setup")}</Typography>
-          <Tabs value={tab} onChange={(e, value) => setTab(value)} variant="scrollable" sx={{ minHeight: 36, '& .MuiTab-root': { textTransform: 'none', minHeight: 36, py: 0.5 } }}>
-            {SETUPS.map(({ key }) => <Tab key={key} value={key} label={t(`connection.setup.${key}`)} />)}
-          </Tabs>
-          <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1, mb: 0.5 }}>
-            {t(`connection.setup.${tab}.hint`)}
-          </Typography>
-          {setup.key === "skill"
-            ? <SkillSetup />
-            : <CodeBox text={setup.text(details, token)} shown={setup.text(details, showToken ? token : MASK)} copyLabel={t("connection.copySetup")} />}
-          <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 2 }}>
-            {t("connection.note")}{" "}
-            <Link href={API_DOCS_URL} target="_blank" rel="noopener noreferrer">{t("connection.docs")}</Link>
-          </Typography>
+          {/* Where things are, MCP and the HTTP API: folded away by default. */}
+          <Box data-slot="connection-advanced" sx={{ mt: 3, borderTop: 1, borderColor: 'divider', pt: 1.5 }}>
+            <Button
+              onClick={() => setAdvanced((open) => !open)}
+              aria-expanded={advanced}
+              aria-controls="connection-advanced-body"
+              endIcon={<ExpandIcon sx={{ transform: advanced ? 'rotate(180deg)' : 'none', transition: 'transform 150ms' }} />}
+              sx={{ textTransform: 'none', ml: -1, color: 'text.primary', fontWeight: 600 }}
+            >
+              {t("connection.advanced")}
+            </Button>
+            <Typography variant="caption" color="text.secondary" component="div">
+              {t("connection.advanced.hint")}
+            </Typography>
+            <Collapse in={advanced} unmountOnExit>
+              <Box id="connection-advanced-body" sx={{ mt: 2 }}>
+                <Row label={t("connection.dataDir")} value={details.dataDir} />
+                {details.cli && <Row label={t("connection.cli")} value={details.cli} />}
+                <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5, mb: 2 }}>
+                  {t("connection.backupNote")}
+                </Typography>
+                <Row label={t("connection.mcpUrl")} value={details.mcpUrl} />
+                <Row label={t("connection.apiUrl")} value={details.apiUrl} />
+                <Row label={t("connection.token")} value={token} shown={showToken ? token : MASK}>
+                  <IconButton size="small" onClick={() => setShowToken((shown) => !shown)} aria-label={t(showToken ? "connection.hideToken" : "connection.showToken")} title={t(showToken ? "connection.hideToken" : "connection.showToken")}>
+                    {showToken ? <HideIcon sx={{ fontSize: 16 }} /> : <ShowIcon sx={{ fontSize: 16 }} />}
+                  </IconButton>
+                </Row>
+
+                <Tabs value={tab} onChange={(e, value) => setTab(value)} variant="scrollable" sx={{ mt: 2, minHeight: 36, '& .MuiTab-root': { textTransform: 'none', minHeight: 36, py: 0.5 } }}>
+                  {MCP_SETUPS.map(({ key }) => <Tab key={key} value={key} label={t(`connection.setup.${key}`)} />)}
+                </Tabs>
+                <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1, mb: 0.5 }}>
+                  {t(`connection.setup.${tab}.hint`)}
+                </Typography>
+                <CodeBox text={setup.text(details, token)} shown={setup.text(details, showToken ? token : MASK)} copyLabel={t("connection.copySetup")} />
+                <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 2 }}>
+                  {t("connection.note")}{" "}
+                  <Link href={API_DOCS_URL} target="_blank" rel="noopener noreferrer">{t("connection.docs")}</Link>
+                </Typography>
+                <Button color="error" size="small" onClick={replaceToken} sx={{ textTransform: 'none', mt: 1.5, ml: -0.5 }}>
+                  {t("connection.newToken")}
+                </Button>
+              </Box>
+            </Collapse>
+          </Box>
         </>
       )}
-      <DialogFooter>
-        <Button color="error" onClick={replaceToken} disabled={!details} sx={{ textTransform: 'none', ml: -1, mr: 'auto', minWidth: 0 }}>
-          {t("connection.newToken")}
-        </Button>
-      </DialogFooter>
     </DialogContent>
   )
 }

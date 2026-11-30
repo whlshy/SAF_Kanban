@@ -22,6 +22,9 @@
 //! | DELETE /api/boards/{board}/tasks/{task}      | Delete (kept in the history)           |
 //! | GET    /api/boards/{board}/history           | Deleted tasks, newest first            |
 //! | POST   /api/boards/{board}/history/{task}/restore | Put a deleted task back as it was |
+//! | GET    /api/deleted-boards                   | Deleted local boards, newest first     |
+//! | POST   /api/deleted-boards/{entry}/restore   | Bring a deleted local board back       |
+//! | DELETE /api/deleted-boards/{entry}           | Remove a deleted local board for good  |
 //! | GET    /api/events                           | Server-sent events, one per change     |
 //! | GET    /api/connection                       | Addresses and paths for connecting     |
 //! | POST   /api/token                            | Replace the API token                  |
@@ -43,7 +46,7 @@ use axum::http::{header, HeaderValue, StatusCode, Uri};
 use axum::middleware::{self, Next};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -54,8 +57,8 @@ use crate::error::{ApiError, ApiResult};
 use crate::mcp;
 use crate::model::{Board, BoardInfo, DeletedTask, GithubBoard, SheetBoard, Task};
 use crate::store::{
-    AttachmentInfo, BoardPatch, ExportedBoard, MoveInput, NewBoard, RestoreInput, Store, TaskInput,
-    TaskQuery,
+    AttachmentInfo, BoardPatch, DeletedBoard, ExportedBoard, MoveInput, NewBoard, RestoreInput,
+    RestoredBoard, Store, TaskInput, TaskQuery,
 };
 use crate::updater::{UpdateHandle, UpdateState};
 
@@ -100,6 +103,9 @@ pub fn router(state: Shared) -> Router {
         .route("/boards/{board}/tasks/{task}/move", post(move_task))
         .route("/boards/{board}/history", get(history))
         .route("/boards/{board}/history/{task}/restore", post(restore_task))
+        .route("/deleted-boards", get(list_deleted_boards))
+        .route("/deleted-boards/{entry}", delete(purge_deleted_board))
+        .route("/deleted-boards/{entry}/restore", post(restore_deleted_board))
         .route("/events", get(events))
         .route("/connection", get(connection))
         .route("/skill", get(skill).post(install_skill))
@@ -485,6 +491,25 @@ async fn delete_board(
     Ok(StatusCode::NO_CONTENT)
 }
 
+async fn list_deleted_boards(State(state): State<Shared>) -> ApiResult<Json<Vec<DeletedBoard>>> {
+    Ok(Json(state.store.list_deleted_boards()?))
+}
+
+async fn restore_deleted_board(
+    State(state): State<Shared>,
+    Path(entry): Path<String>,
+) -> ApiResult<Json<RestoredBoard>> {
+    Ok(Json(state.store.restore_board(&entry)?))
+}
+
+async fn purge_deleted_board(
+    State(state): State<Shared>,
+    Path(entry): Path<String>,
+) -> ApiResult<StatusCode> {
+    state.store.purge_deleted_board(&entry)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 // ---- tasks ----
 
 async fn list_tasks(
@@ -604,6 +629,28 @@ fn content_type(path: &FsPath) -> &'static str {
     }
 }
 
+/// The Content-Security-Policy of the app's page, which carries the API token.
+/// Scripts come from this server only, plus the page's own inline ones (by
+/// `nonce`); requests go to this server and the services boards read and
+/// write; images may come from any https address (Markdown in descriptions);
+/// no other page may frame it. The Referer is left alone: Google checks it
+/// against the Sheets API key's allowed addresses.
+pub fn page_policy(nonce: &str) -> String {
+    [
+        "default-src 'self'".to_string(),
+        format!("script-src 'self' 'nonce-{nonce}'"),
+        "style-src 'self' 'unsafe-inline'".to_string(),
+        "img-src 'self' data: blob: https:".to_string(),
+        "font-src 'self' data:".to_string(),
+        "connect-src 'self' https://sheets.googleapis.com https://script.google.com https://script.googleusercontent.com https://api.github.com".to_string(),
+        "object-src 'none'".to_string(),
+        "base-uri 'self'".to_string(),
+        "form-action 'self'".to_string(),
+        "frame-ancestors 'none'".to_string(),
+    ]
+    .join("; ")
+}
+
 /// Serves a file of the web UI, or the page itself for any other path (the UI
 /// has its own routing). The page gets the API token written into it: only
 /// this computer can load it, and other sites can't read it.
@@ -639,7 +686,17 @@ async fn serve_ui(State(state): State<Shared>, uri: Uri) -> Response {
                 "serverVersion": env!("CARGO_PKG_VERSION"),
                 "canUpdate": state.updater.is_some(),
             });
-            let script = format!("<script>window.__SAF_KANBAN_LOCAL__={settings};</script></head>");
+            // A fresh nonce per page lets its own inline scripts run, and no
+            // script injected into a board's content could.
+            let nonce = uuid::Uuid::new_v4().simple().to_string();
+            let script = format!(
+                "<script nonce=\"{nonce}\">window.__SAF_KANBAN_LOCAL__={settings};</script></head>"
+            );
+            let page = page
+                .replace("<script>", &format!("<script nonce=\"{nonce}\">"))
+                .replacen("</head>", &script, 1);
+            let policy = HeaderValue::from_str(&page_policy(&nonce))
+                .unwrap_or_else(|_| HeaderValue::from_static("default-src 'self'"));
             (
                 [
                     (
@@ -647,8 +704,14 @@ async fn serve_ui(State(state): State<Shared>, uri: Uri) -> Response {
                         HeaderValue::from_static("text/html; charset=utf-8"),
                     ),
                     (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
+                    (header::CONTENT_SECURITY_POLICY, policy),
+                    (header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY")),
+                    (
+                        header::X_CONTENT_TYPE_OPTIONS,
+                        HeaderValue::from_static("nosniff"),
+                    ),
                 ],
-                page.replacen("</head>", &script, 1),
+                page,
             )
                 .into_response()
         }

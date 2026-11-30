@@ -40,8 +40,10 @@
 - **開機自動啟動**：系統匣右鍵選單勾選「開機時自動啟動」後，登入 Windows 會在背景啟動（不跳出視窗）。重複執行程式只會叫回原視窗。
 - **App 內檢查與自動更新（`0.5.0+`）**：啟動 5 秒後與每 6 小時自動檢查新版本（離線時靜默略過）；有新版時上方會出現通知，點「**立即更新**」會下載、驗證 minisign 簽章並以 Windows NSIS `passive` 模式自動覆寫安裝與重啟，資料不受影響。也可從系統匣右鍵選單或左上角看板選單的「檢查更新」手動觸發。
 - **自動同步 AI Skill**：更新桌面版並啟動時，會自動將先前已安裝過的 AI Skill 更新到最新版（未安裝過的位置不會自動建立）。
-- **外部連結與連接埠**：看板中的外部連結會用系統預設瀏覽器開啟。本機伺服器預設監聽 `41952`；若被佔用會自動改用空埠，可在右上角「AI / API 連線」查看實際位址。
+- **外部連結與連接埠**：看板中的外部連結會用系統預設瀏覽器開啟。本機伺服器預設監聽 `41952`；若被佔用會自動改用空埠，可在右上角「AI / API 連線 → 進階」查看實際位址。
 - **Google Sheet / GitHub Issues 看板與 CLI 同步**：桌面版的 Google Sheet 與 GitHub Issues 看板設定分別保存在 `<資料夾>/sheets.json` 與 `<資料夾>/github.json`（與本機看板同一個資料夾，Unix 權限 `0600`），與 CLI 完全共用；兩邊新增、修改或刪除皆會在 1 秒內同步。
+- **救回刪除的本機看板**：刪除本機看板後，上方提示可直接按「**復原**」；之後也能從左上角看板選單的「**已刪除的看板**」還原或永久刪除。還原時若已有同名看板，會自動加上編號（例如「家裡 (1)」）。刪除的看板會一直保留在 `trash/`，直到你永久刪除。
+- **Google Sheet / GitHub 看板離線檢視**：斷線時顯示上次載入的內容（唯讀，最多保留 30 天），恢復連線後即可編輯。
 - **本機看板圖片附件**：在本機看板編輯描述時可直接貼上剪貼簿圖片、拖放圖片檔或點「插入圖片」上傳（支援 PNG / JPEG / WebP / GIF，單檔上限 10 MB）；圖片以內容雜湊去重存放在本機，Markdown 會插入 `![名稱](attachment:...)`，點圖片可開燈箱放大檢視。
 
 ### 純 CLI 版（Windows / macOS / Linux）
@@ -68,7 +70,7 @@
 
 ## 讓 AI Agent 使用
 
-點畫面右上角的機器人圖示（「**AI / API 連線**」）可直接查看各種連線方式的路徑、位址與可複製的設定（純 CLI 版則直接使用 `saf-kanban-cli skill --install`）。
+點畫面右上角的機器人圖示（「**AI / API 連線**」）可一鍵安裝 Skill；看板資料夾、命令列路徑，以及 MCP、HTTP API 的位址、權杖與可複製的設定收在「**進階**」裡（純 CLI 版則直接使用 `saf-kanban-cli skill --install`）。
 
 | 方式 | 適用工具 | SAF Kanban 要開著嗎 | 需要權杖嗎 |
 | --- | --- | --- | --- |
@@ -135,6 +137,8 @@ saf-kanban-cli edit-board <看板> [--name N] [--columns A,B,C] [--rename 舊=�
                           [--repo owner/repo或網址] [--token PAT | --token-env 變數名]
                           [--closed-limit N] [--sort-by updated|created|number]
 saf-kanban-cli delete-board <看板>        刪除本機看板（移至 trash/），或從清單移除 Google Sheet／GitHub 看板（不動雲端資料）
+saf-kanban-cli deleted-boards             列出已刪除（在 trash/ 裡）的本機看板，新的在前
+saf-kanban-cli restore-board <已刪除的看板> 救回本機看板，連同任務和附件（可用原 ID、名稱或 deleted-boards 的項目指定；已有同名看板時自動加編號）
 saf-kanban-cli attach <看板> <圖片檔>     附加圖片到本機看板並回傳 Markdown 語法（支援 PNG/JPEG/WebP/GIF，上限 10 MB）
 saf-kanban-cli import <檔案> [--password 密碼]
                                           匯入網頁／桌面版匯出的設定檔（Google Sheet／GitHub，支援明文與加密檔）或單一本機看板
@@ -195,7 +199,7 @@ saf-kanban-cli skill [--install [--target agents|claude|antigravity] | --into �
 | `attachments/<看板 ID>/` | 本機看板上傳或貼上的圖片附件（以 SHA-256 前 16 碼命名去重） |
 | `sheets.json` | 桌面版與 CLI 共用的 Google Sheet 看板設定清單（Unix 權限 `0600`） |
 | `github.json` | 桌面版與 CLI 共用的 GitHub Issues 看板設定清單（含 PAT 與欄位對應，Unix 權限 `0600`） |
-| `trash/` | 刪除的本機看板與其圖片附件會移到此處保留，不會直接消失 |
+| `trash/` | 刪除的本機看板與其圖片附件會移到此處保留，不會直接消失；可從看板選單的「已刪除的看板」還原或永久刪除 |
 | `config.json` | API 權杖 |
 | `boards.lock` | 多程式並發寫入用的檔案鎖 |
 | `server.json` | 伺服器目前連接埠（供 `mcp` 模式自動偵測） |
@@ -212,8 +216,9 @@ saf-kanban-cli skill [--install [--target agents|claude|antigravity] | --into �
 - 僅監聽本機回環介面（`127.0.0.1`），不對區域網路或網際網路開放。
 - 所有 HTTP API 與 HTTP MCP 請求均須攜帶 `Authorization: Bearer <權杖>`。
 - 檢查 `Host` 僅允許 `127.0.0.1`／`localhost`（防 DNS rebinding），並拒絕來自其他網站的 `Origin`。
+- 看板畫面帶有 Content-Security-Policy：只執行 App 自己的程式（內嵌程式以每次不同的 nonce 放行），資料只送往本機與看板用到的服務（Google Sheets、Apps Script、GitHub API），也禁止其他網頁用 iframe 嵌入。
 - CLI 與 `mcp` stdio 模式不經網路、直接操作本機檔案，不需權杖。
-- 權杖外洩時可於「AI / API 連線」按「**重新產生權杖**」，舊權杖立即失效。
+- 權杖外洩時可於「AI / API 連線 → 進階」按「**重新產生權杖**」，舊權杖立即失效。
 
 ---
 
@@ -236,6 +241,9 @@ saf-kanban-cli skill [--install [--target agents|claude|antigravity] | --into �
 | `POST /boards/{看板}/tasks/{任務}/move` | 移動欄位與位置（`column`、`beforeId`、`afterId`） |
 | `GET /boards/{看板}/history` | 已刪除的任務（由新到舊） |
 | `POST /boards/{看板}/history/{任務}/restore` | 原樣復原（可選帶 `column`、`beforeId`、`afterId`） |
+| `GET /deleted-boards` | 已刪除（在 `trash/` 裡）的本機看板，新的在前 |
+| `POST /deleted-boards/{項目}/restore` | 還原本機看板，連同任務和附件；已有同名看板時自動加編號 |
+| `DELETE /deleted-boards/{項目}` | 永久刪除，連同保留的附件 |
 | `GET /events` | 即時變更通知（SSE，亦接受 `?token=<權杖>`） |
 | `GET /connection` | API／MCP 位址、資料夾與執行檔路徑 |
 | `GET /skill` / `POST /skill` | 取得 `SKILL.md` 內容與安裝狀態／安裝或更新 skill（可選帶 `{"agents": "antigravity"|"claude"|"agents"}`） |

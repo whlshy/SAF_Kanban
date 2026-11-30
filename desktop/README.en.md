@@ -40,8 +40,10 @@ Everything works like the web app, plus desktop-specific features:
 - **Start when I sign in**: enable it from the tray menu to launch hidden at Windows sign-in. Launching the app again simply focuses the existing window.
 - **In-app update check & install (`0.5.0+`)**: automatically checks GitHub Releases 5 seconds after startup and every 6 hours (silently skipped when offline). When a new version is found, click **Update now** on the banner to download, verify the minisign signature, and install via Windows NSIS `passive` mode with automatic restart — your boards remain untouched. You can also trigger **Check for updates** from the tray menu or the top-left board menu.
 - **Automatic AI skill refresh**: on startup after an update, any previously installed AI skill is refreshed automatically (no files are created where you haven't installed it).
-- **External links & port**: external links open in your default browser. The local server listens on port `41952` by default and picks a free port if taken (check the active address in **AI / API** at the top right).
+- **External links & port**: external links open in your default browser. The local server listens on port `41952` by default and picks a free port if taken (check the active address in **AI / API → Advanced** at the top right).
 - **Google Sheet & GitHub Issues boards synced with CLI**: the desktop app stores its Google Sheet and GitHub Issues board lists in `<data dir>/sheets.json` and `<data dir>/github.json` (`0600` on Unix), shared directly with the CLI so changes on either side appear within a second.
+- **Bring deleted local boards back**: after deleting a local board, click **Undo** on the notice at the top; later, open **Deleted boards** in the top-left board menu to restore or permanently delete them. A restored board whose name is taken is numbered (for example "Home (1)"). Deleted boards stay in `trash/` until you delete them permanently.
+- **Offline viewing of Google Sheet / GitHub boards**: when offline, the last loaded data is shown (read-only, kept up to 30 days) and becomes editable again once back online.
 - **Local board image attachments**: while editing descriptions on a local board, paste from clipboard, drag and drop, or click **Insert image** to attach PNG / JPEG / WebP / GIF files (up to 10 MB each). Images are deduplicated by content hash on disk, inserted as `![alt](attachment:...)`, and open in a zoomable lightbox when clicked.
 
 ### Standalone CLI (Windows / macOS / Linux)
@@ -68,7 +70,7 @@ If you don't need the desktop GUI, install the standalone `saf-kanban-cli` binar
 
 ## Using with AI Agents
 
-Click the robot icon (**AI / API**) at the top right to see exact paths, addresses, and copyable snippets for each integration method (standalone CLI users can run `saf-kanban-cli skill --install` directly).
+Click the robot icon (**AI / API**) at the top right to install the skill in one click; the data folder and command-line paths, plus the MCP and HTTP API addresses, token, and copyable snippets, are under **Advanced** (standalone CLI users can run `saf-kanban-cli skill --install` directly).
 
 | Method | Best for | Needs app open? | Needs token? |
 | --- | --- | --- | --- |
@@ -135,6 +137,8 @@ saf-kanban-cli edit-board <board> [--name N] [--columns A,B,C] [--rename OLD=NEW
                           [--repo owner/repo|URL] [--token PAT | --token-env VAR]
                           [--closed-limit N] [--sort-by updated|created|number]
 saf-kanban-cli delete-board <board>       Delete a local board (to trash/), or remove a Google Sheet / GitHub board from the list
+saf-kanban-cli deleted-boards             Deleted local boards (in trash/), newest first
+saf-kanban-cli restore-board <deleted>    Bring a deleted local board back with its tasks and attachments (old id, name, or an entry from deleted-boards; numbered if another board has its name)
 saf-kanban-cli attach <board> <image-file>
                                           Attach an image to a local board and print its Markdown snippet (PNG/JPEG/WebP/GIF, max 10 MB)
 saf-kanban-cli import <file> [--password PWD]
@@ -196,7 +200,7 @@ Default data folder: `%APPDATA%\SAF Kanban` on Windows (`~/.local/share/saf-kanb
 | `attachments/<board-id>/` | Image attachments uploaded or pasted into a local board (deduplicated by SHA-256 prefix) |
 | `sheets.json` | Google Sheet board list shared between the desktop app and CLI (`0600` on Unix) |
 | `github.json` | GitHub Issues board list shared between the desktop app and CLI (includes PATs and column mappings, `0600` on Unix) |
-| `trash/` | Deleted local board files and their attachment folders are moved here instead of permanently erased |
+| `trash/` | Deleted local board files and their attachment folders are moved here instead of permanently erased; restore or permanently delete them from "Deleted boards" in the board menu |
 | `config.json` | API token |
 | `boards.lock` | Cross-process file lock for safe concurrent writes |
 | `server.json` | Active server port for `mcp` bridge discovery |
@@ -213,8 +217,9 @@ Default data folder: `%APPDATA%\SAF Kanban` on Windows (`~/.local/share/saf-kanb
 - Binds only to loopback (`127.0.0.1`), never exposed to your LAN or the internet.
 - Every HTTP API and HTTP MCP request requires `Authorization: Bearer <TOKEN>`.
 - Validates `Host` is `127.0.0.1` or `localhost` (preventing DNS rebinding) and rejects cross-origin browser requests.
+- The board page carries a Content-Security-Policy: only the app's own scripts run (its inline ones allowed by a per-page nonce), data goes only to this computer and the services boards use (Google Sheets, Apps Script, the GitHub API), and no other page may frame it.
 - CLI and `mcp` stdio access local files directly without a network token.
-- If a token leaks, click **Generate new token** in **AI / API** to revoke the old one immediately.
+- If a token leaks, click **Replace token** in **AI / API → Advanced** to revoke the old one immediately.
 
 ---
 
@@ -237,6 +242,9 @@ Base URL: `http://127.0.0.1:41952/api` (JSON request/response, requires `Authori
 | `POST /boards/{board}/tasks/{task}/move` | Move column and position (`column`, `beforeId`, `afterId`) |
 | `GET /boards/{board}/history` | Deleted tasks, newest first |
 | `POST /boards/{board}/history/{task}/restore` | Restore in place (optional `column`, `beforeId`, `afterId`) |
+| `GET /deleted-boards` | Deleted local boards (in `trash/`), newest first |
+| `POST /deleted-boards/{entry}/restore` | Bring a deleted local board back with its tasks and attachments; numbered if another board has its name |
+| `DELETE /deleted-boards/{entry}` | Delete permanently, with its kept attachments |
 | `GET /events` | Real-time change stream (SSE; also accepts `?token=<TOKEN>`) |
 | `GET /connection` | API/MCP URLs, data directory, and executable paths |
 | `GET /skill` / `POST /skill` | Get `SKILL.md` & install status / install or update skill (optional `{"agents": "antigravity"|"claude"|"agents"}`) |

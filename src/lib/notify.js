@@ -76,17 +76,20 @@ function destroy(key) {
   store.set(toastsAtom, (prev) => prev.filter((item) => item.key !== key))
 }
 
+// `action` ({ label, onClick }) adds a button, such as "Undo", that closes
+// the toast and runs onClick.
 function open(options) {
   const {
     key = `toast-${nextId++}`,
     type = "info",
     content = "",
     duration = DEFAULT_DURATION_SEC,
+    action = null,
   } = options || {}
 
   clearTimer(key)
 
-  const entry = { key, type, content, duration }
+  const entry = { key, type, content, duration, action }
   const store = getDefaultStore()
   store.set(toastsAtom, (prev) => {
     const idx = prev.findIndex((item) => item.key === key)

@@ -809,3 +809,91 @@ fn attach_command_and_export_import_preserve_local_images() {
     assert_eq!(std::fs::read(&restored_file).unwrap(), png);
 }
 
+
+#[test]
+fn a_deleted_local_board_can_be_brought_back() {
+    let folder = Folder::new();
+    let dir = &folder.0;
+
+    ok(dir, &["new-board", "家裡"]);
+    ok(dir, &["add", "家裡", "買牛奶"]);
+    ok(dir, &["add", "家裡", "倒垃圾"]);
+    let png_path = dir.join("photo.png");
+    let png: &[u8] = &[
+        0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, b'I', b'H', b'D',
+        b'R', 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f,
+        0x15, 0xc4, 0x89, 0x00, 0x00, 0x00, 0x0a, b'I', b'D', b'A', b'T', 0x78, 0x9c, 0x63, 0x00,
+        0x01, 0x00, 0x00, 0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00, 0x00, 0x00, 0x00, b'I',
+        b'E', b'N', b'D', 0xae, 0x42, 0x60, 0x82,
+    ];
+    std::fs::write(&png_path, png).unwrap();
+    let attached = json_of(dir, &["attach", "家裡", png_path.to_str().unwrap()]);
+    let filename = attached["filename"].as_str().unwrap().to_string();
+    let board_id = json_of(dir, &["boards"])
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|board| board["title"] == "家裡")
+        .unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let attachment = dir.join("attachments").join(&board_id).join(&filename);
+    assert!(attachment.is_file());
+
+    assert_eq!(ok(dir, &["deleted-boards"]), "No deleted local boards.");
+    ok(dir, &["delete-board", "家裡"]);
+    assert!(!attachment.exists());
+
+    // Listed, with what it held.
+    let listed = ok(dir, &["deleted-boards"]);
+    assert!(listed.starts_with(&format!("[{board_id}-")), "{listed}");
+    assert!(listed.contains("] 家裡 · 2 tasks · deleted 20") && listed.ends_with(" · with attachments"), "{listed}");
+    let as_json = json_of(dir, &["deleted-boards"]);
+    assert_eq!(as_json[0]["id"], board_id.as_str());
+    assert_eq!(as_json[0]["taskCount"], 2);
+    assert!(as_json[0]["deletedAt"].as_str().unwrap().ends_with('Z'));
+
+    // Back by name, with its id, tasks and attachment.
+    let restored = ok(dir, &["restore-board", "家裡"]);
+    assert_eq!(restored, format!("Restored local board [{board_id}] 家裡 with 2 tasks."));
+    assert_eq!(ok(dir, &["tasks", &board_id]).lines().count(), 2);
+    assert!(attachment.is_file());
+    assert_eq!(ok(dir, &["deleted-boards"]), "No deleted local boards.");
+
+    // Its old id taken meanwhile: it comes back under a new one, and the
+    // board that has the id stays as it is.
+    ok(dir, &["delete-board", "家裡"]);
+    std::fs::write(
+        dir.join("boards").join(format!("{board_id}.json")),
+        r#"{"version":1,"title":"另一個","columns":["Todo"],"users":[],"tasks":[],"history":[]}"#,
+    )
+    .unwrap();
+    let restored = json_of(dir, &["restore-board", &board_id]);
+    let new_id = restored["board"]["id"].as_str().unwrap().to_string();
+    assert_ne!(new_id, board_id);
+    assert_eq!(restored["originalId"], board_id.as_str());
+    assert_eq!(restored["board"]["taskCount"], 2);
+    let titles: Vec<String> = json_of(dir, &["boards"])
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|board| board["title"].as_str().unwrap().to_string())
+        .collect();
+    assert!(titles.contains(&"另一個".to_string()) && titles.contains(&"家裡".to_string()), "{titles:?}");
+    assert!(dir.join("attachments").join(&new_id).join(&filename).is_file());
+
+    // Its name taken meanwhile: it is numbered, like a new board would be.
+    ok(dir, &["delete-board", &new_id]);
+    ok(dir, &["new-board", "家裡"]);
+    let restored = ok(dir, &["restore-board", &new_id]);
+    assert_eq!(
+        restored,
+        format!("Restored local board [{new_id}] 家裡 (1) with 2 tasks. Another board is called 家裡 now, so it was renamed.")
+    );
+
+    // Nothing to bring back: says so, and what there is.
+    let missing = run_in(dir, &["restore-board", "花園"], None);
+    assert_eq!(missing.status.code(), Some(1));
+    assert!(err(&missing).contains("There is no deleted board `花園`"), "{}", err(&missing));
+}

@@ -38,9 +38,9 @@ Use it right in the browser (stored in your own Google Sheet), install the Windo
 | --- | --- | --- | --- |
 | Where data lives | Your own Google Sheet | Local JSON files + shared Google Sheet list | Shares the exact same local files & Google Sheet list as desktop |
 | Installation | None — open in browser (optional PWA install) | Single installer (GUI + CLI), no admin rights needed | One-line command, single binary, no GUI app needed |
-| Offline use | Read-only view of last loaded boards | **Full offline read & write** for local boards | **Full offline read & write** for local boards (Sheets require network) |
+| Offline use | Read-only view of last loaded boards (Sheet and GitHub boards) | **Full offline read & write** for local boards; read-only view of last loaded Sheet / GitHub boards | **Full offline read & write** for local boards (Sheets require network) |
 | AI agent integration | Pair with standalone CLI (needs Apps Script v5+) | Claude Code, Codex, Cursor, Antigravity, etc. (Skill / CLI / MCP / HTTP API) | Claude Code, Codex, Cursor, Antigravity, etc. (Skill / CLI) |
-| Deleted task recovery | Recreate from history | Local boards can **restore in place** with original ID & column | Both local & Google Sheet (v5+) boards can **restore in place** |
+| Deleted task recovery | Recreate from history | Local boards can **restore in place** with original ID & column; deleted local boards can be brought back from the board menu | Both local & Google Sheet (v5+) boards can **restore in place** |
 | Updates | Reload prompt when the site updates | **In-app update check, verification, and install** (v0.5.0+) | Re-run the same install command to upgrade |
 
 ---
@@ -171,13 +171,15 @@ Click the clock icon at the top right to browse and search deleted tasks (newest
 
 ### Install as an app (PWA) & offline viewing
 - Install via **Install app** in the top-left board menu on Chrome/Edge (desktop & Android), or **Share → Add to Home Screen** on iOS Safari.
-- Offline, the app still opens and displays the last loaded data (read-only until back online). When a new site version ships, click **Reload** on the top banner or reopen all tabs.
+- Offline, the app still opens and displays the last loaded data for Google Sheet and GitHub boards (read-only until back online). When a new site version ships, click **Reload** on the top banner or reopen all tabs.
 
 ---
 
 ## Update the Apps Script
 
 When [`apps-script/Code.gs`](apps-script/Code.gs) is updated, older scripts keep working without new features (see [Apps Script versions](CHANGELOG.en.md#apps-script-versions)). The current version (v7) adds editing preset labels/colors & rename propagation from Settings/CLI (`action=saveLabels`, blocking removal of in-use labels) and auto-syncing new task labels to the `labels` tab, on top of v6 (task labels in `kanban` col J / `history` col K), v5 (`doPost`, `action=read`, `action=restore`, `appendDes`), and v4 (`history` archiving, Sheet ID verification, localized errors, and creation/move timestamps in columns H and I).
+
+When your script is out of date, a notice above the board says so and lists what updating adds; Settings also shows the script's version under the deployment ID.
 
 How to update (your deployment ID stays the same, so SAF Kanban settings need no changes):
 

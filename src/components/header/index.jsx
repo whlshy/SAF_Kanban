@@ -1,6 +1,6 @@
 import React from 'react'
 import { AppBar, Badge, Box, Toolbar, Typography, Button, IconButton, Menu, MenuItem, ListItemIcon, ListItemText, Divider, List, ListItemButton } from '@mui/material'
-import { Add as AddIcon, Settings as SettingsIcon, ArrowDropDown as ArrowDropDownIcon, Check as CheckIcon, FileDownloadOutlined as ExportIcon, FileUploadOutlined as ImportIcon, LightModeOutlined as LightModeIcon, DarkModeOutlined as DarkModeIcon, HistoryOutlined as HistoryIcon, Search as SearchIcon, InstallMobileOutlined as InstallIcon, SmartToyOutlined as ConnectionIcon, SystemUpdateAltOutlined as UpdateIcon } from '@mui/icons-material'
+import { Add as AddIcon, Settings as SettingsIcon, ArrowDropDown as ArrowDropDownIcon, Check as CheckIcon, FileDownloadOutlined as ExportIcon, FileUploadOutlined as ImportIcon, LightModeOutlined as LightModeIcon, DarkModeOutlined as DarkModeIcon, HistoryOutlined as HistoryIcon, Search as SearchIcon, InstallMobileOutlined as InstallIcon, SmartToyOutlined as ConnectionIcon, SystemUpdateAltOutlined as UpdateIcon, RestoreFromTrashOutlined as DeletedBoardsIcon } from '@mui/icons-material'
 import { useAtom } from 'jotai';
 import { EMPTY_FILTER, isFilterActive } from '@/lib/filter';
 import { filterAtom } from '@/store/filter';
@@ -9,7 +9,7 @@ import { LANGUAGES, langAtom, useT } from '@/i18n';
 import { dialogAtom } from '../content/Home'
 
 import { useDialogStore } from '@/store';
-import { boardTitle, useBoards } from '@/store/boards';
+import { boardTitle, useBoards, useDeletedBoards } from '@/store/boards';
 import { useTheme } from '@/store/theme';
 import HistoryDialog from './HistoryDialog';
 import { useStartExport, useStartImport } from './BoardTransfer';
@@ -18,6 +18,7 @@ import { PHONE_QUERY } from '@/lib/usePhone';
 import { useOpenSettings } from './SettingDialog'
 import { useOpenNewBoard } from './NewBoardDialog'
 import { useOpenConnection } from './ConnectionDialog'
+import { useOpenDeletedBoards } from './DeletedBoardsDialog'
 import { localAvailable, localCanUpdate } from '@/data/localApi';
 import { checkForDesktopUpdate } from '@/desktopUpdate';
 
@@ -31,6 +32,8 @@ function Header() {
   const openSettings = useOpenSettings();
   const openNewBoard = useOpenNewBoard();
   const openConnection = useOpenConnection();
+  const openDeletedBoards = useOpenDeletedBoards();
+  const deletedBoards = useDeletedBoards();
   const [lang] = useAtom(langAtom);
   const t = useT();
   const { isDark, toggleTheme } = useTheme();
@@ -82,7 +85,7 @@ function Header() {
             buttons keep their size, so nothing wraps. */}
         <Toolbar sx={{ px: { xs: 1.5, sm: 3 } }}>
           <Logo sx={{ mr: 1 }} />
-          {(boards.length > 0 || canUpdate) ? (
+          {(boards.length > 0 || canUpdate || deletedBoards.length > 0) ? (
             <Button
               color="inherit"
               disableFocusRipple
@@ -139,6 +142,16 @@ function Header() {
               <ListItemIcon><AddIcon fontSize="small" /></ListItemIcon>
               <ListItemText>{t("board.new")}</ListItemText>
             </MenuItem>
+            {/* Desktop app only, while the trash folder holds deleted local boards. */}
+            {deletedBoards.length > 0 && (
+              <MenuItem onClick={() => (setMenuAnchor(null), openDeletedBoards())}>
+                <ListItemIcon><DeletedBoardsIcon fontSize="small" /></ListItemIcon>
+                <ListItemText sx={{ mr: 1.5 }}>{t("deletedBoards.open")}</ListItemText>
+                <Typography variant="caption" component="span" color="text.secondary">
+                  {deletedBoards.length}
+                </Typography>
+              </MenuItem>
+            )}
             <Divider />
             <MenuItem onClick={() => (setMenuAnchor(null), startExport())}>
               <ListItemIcon><ExportIcon fontSize="small" /></ListItemIcon>

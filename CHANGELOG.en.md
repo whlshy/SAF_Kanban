@@ -16,6 +16,31 @@ Website changes take effect as soon as they're released. The Apps Script has to 
 | v2 | 1.5.0 | Keeps deleted tasks in the `history` sheet; checks it's connected to the board's Sheet before writing; returns error codes and its version; adds `action=info` |
 | v1 | 1.0.0 | The script embedded in the README before 1.5.0 |
 
+## 1.26.0 and desktop app / CLI 0.11.0 — 2026-11-30
+
+Desktop app 0.5.0+ can update directly from inside the app, or download from [Releases](https://github.com/whlshy/SAF_Kanban/releases); the standalone CLI can be upgraded with the one-line install script. Data format is 100% backwards-compatible — **no Apps Script update needed**.
+
+### Added
+
+- **Bring deleted local boards back (desktop app and CLI)**:
+  - **Undo right after deleting**: deleting a local board shows "Deleted "Home"" with an **Undo** button for 10 seconds (hovering pauses it); clicking it brings the board back and switches to it.
+  - **"Deleted boards" list**: while the trash folder holds deleted boards, the top-left board menu shows **Deleted boards**, listing each board's name, task count, attachments, and deletion time, with **Restore** and **Delete permanently** (asks first). Nothing is cleaned up automatically.
+  - **Numbered when the name is taken**: a restored board whose name another board has is renamed like a new board ("Home (1)") and the notice says so; if its old id is taken it gets a new one, so no board is ever replaced.
+  - **CLI, HTTP API, and AI skill**: new `saf-kanban-cli deleted-boards` and `saf-kanban-cli restore-board <board>` (old id, name, or a listed entry; `--json` supported), plus `GET /api/deleted-boards`, `POST /api/deleted-boards/{entry}/restore`, and `DELETE /api/deleted-boards/{entry}`. The skill tells AI agents to use `restore-board` after a mistaken delete instead of recreating the board.
+  - Deleting a Google Sheet or GitHub board only removes it from the list and leaves its data untouched; add it again when needed.
+- **Apps Script update reminder (web and desktop)**: when a Google Sheet board's Apps Script is out of date, a notice above the board lists what updating adds, with a "How to update" link and a "Don't remind me" option; Settings also shows the script's version under the deployment ID. It uses the script's existing version check, at most once a day, and needs no new script.
+- **Offline viewing for GitHub boards (web and desktop)**: when offline, the last loaded tasks, assignees, labels, and closed issues are shown (read-only, kept up to 30 days); removing the board also removes its offline copy.
+- **Offline viewing for Google Sheet boards in the desktop app**: the desktop app now shows the last loaded columns, tasks, assignees, labels, and deleted tasks of Google Sheet boards while offline.
+
+### Improved
+
+- **Simpler "AI / API connection" window in the desktop app**: it opens with just the skill install; the data folder and command-line paths, the MCP and HTTP API addresses, the token, the three MCP setups, and "Replace token" are in a folded **Advanced** section.
+- **Content-Security-Policy for the desktop app's page**: only the app's own scripts run (inline ones allowed by a fresh nonce per page), data only goes to this computer and the services boards use (Google Sheets, Apps Script, GitHub API), and other pages can't embed it in an iframe.
+
+### Fixed
+
+- When reading a Google Sheet board's labels or deleted tasks fails, the empty result is no longer saved as the offline copy over the last good one.
+
 ## 1.25.0 and desktop app / CLI 0.10.0 — 2026-11-29
 
 Desktop app 0.5.0+ can update directly from inside the app, or download from [Releases](https://github.com/whlshy/SAF_Kanban/releases); the standalone CLI can be upgraded with the one-line install script. Data format is 100% backwards-compatible — **no Apps Script update needed**.

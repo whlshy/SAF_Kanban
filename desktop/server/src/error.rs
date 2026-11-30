@@ -124,6 +124,15 @@ impl ApiError {
         )
     }
 
+    pub fn deleted_board_not_found(entry: &str) -> Self {
+        Self::new(
+            StatusCode::NOT_FOUND,
+            "DELETED_BOARD_NOT_FOUND",
+            format!("No deleted board `{entry}` in the trash folder. `deleted-boards` lists them."),
+        )
+        .with(json!({ "entry": entry }))
+    }
+
     pub fn invalid(code: &'static str, message: impl Into<String>) -> Self {
         Self::new(StatusCode::BAD_REQUEST, code, message)
     }

@@ -35,8 +35,10 @@ import {
   parseGithubRepo,
 } from '@/data/githubFormat'
 import { exportLocalBoard } from './BoardTransfer'
+import { offerUndo } from './DeletedBoardsDialog'
 import { sheetTimeToIso } from '@/lib/createdAt'
 import { hashLabelColor, normalizeLabelDefs, taskLabels } from '@/lib/labels'
+import { ScriptVersionStatus } from '@/components/content/ScriptUpdateNotice'
 
 export const SETTING_FIELDS = [
   { field: "title", labelKey: "field.title" },
@@ -78,7 +80,7 @@ function mergeTaskLabels(defs = [], tasks = [], { allowCommas = false } = {}) {
 }
 
 const SettingDialog = ({ closeDialog }) => {
-  const { currentBoard, updateCurrentBoard, deleteBoard, addBoard } = useBoards()
+  const { currentBoard, updateCurrentBoard, deleteBoard, addBoard, restoreBoard } = useBoards()
   const { setAlert } = useAlertStore()
   const queryClient = useQueryClient()
   const tHook = useT()
@@ -175,8 +177,10 @@ const SettingDialog = ({ closeDialog }) => {
     handleAgree: async (callback) => {
       callback?.()
       try {
-        await deleteBoard(currentBoard.id)
+        const deleted = await deleteBoard(currentBoard.id)
         closeDialog?.()
+        // A local board waits in the trash folder: offer to bring it back.
+        if (isLocal) offerUndo(deleted, restoreBoard)
       } catch (error) {
         showError(error)
       }
@@ -462,8 +466,8 @@ const SettingDialog = ({ closeDialog }) => {
           </>
         ) : (
           shownFields.map(({ field, labelKey, hintKey, autoFocus }) => (
+            <React.Fragment key={field}>
             <TextField
-              key={field}
               label={tHook(labelKey)}
               variant="standard"
               placeholder={field === "title" ? boardPlaceholderTitle(currentBoard) : undefined}
@@ -478,6 +482,11 @@ const SettingDialog = ({ closeDialog }) => {
               fullWidth
               autoFocus={autoFocus}
             />
+            {/* The version of the deployment that is saved, not of an ID being typed. */}
+            {field === "scriptId" && !isLocal && !isGithub && currentBoard?.scriptId && fields.scriptId === currentBoard.scriptId && (
+              <ScriptVersionStatus board={currentBoard} source={initialSource} />
+            )}
+            </React.Fragment>
           ))
         )}
         {isLocal && (

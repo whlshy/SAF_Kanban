@@ -5,6 +5,9 @@ import { useSearchParams } from 'react-router-dom'
 import { t } from '@/i18n'
 import { localAvailable, localRequest, onLocalChange } from '@/data/localApi'
 import { normalizeGithubBoard, normalizeGithubRepoInput } from '@/data/githubFormat'
+import { forgetOfflineCopies } from '@/data/offlineCopy'
+import { offlineCopyPrefix } from '@/data/githubSource'
+import { sheetCopyPrefix } from '@/data/sheetSource'
 
 // Each board is one set of settings pointing at its own backend (Google Sheet,
 // GitHub repository, or local desktop file). Web boards live in localStorage
@@ -124,6 +127,8 @@ const githubBoardsAtom = atomWithStorage(GITHUB_BOARDS_KEY, [], undefined, { get
 // Local boards, Google Sheet boards, and GitHub boards from the desktop server;
 // null until first loaded in desktop mode.
 const localBoardsAtom = atom(localAvailable() ? null : [])
+// Deleted local boards still in the trash folder, most recently deleted first.
+const deletedBoardsAtom = atom([])
 const desktopSheetsAtom = atom(localAvailable() ? null : [])
 const desktopGithubAtom = atom(localAvailable() ? null : [])
 
@@ -151,6 +156,19 @@ const reloadLocalBoards = async () => {
   const list = await localRequest("GET", "/boards")
   getDefaultStore().set(localBoardsAtom, list.map(toLocalBoard))
 }
+
+const reloadDeletedBoards = async () => {
+  const list = await localRequest("GET", "/deleted-boards")
+  const deleted = Array.isArray(list) ? list : []
+  getDefaultStore().set(deletedBoardsAtom, deleted)
+  return deleted
+}
+
+// Removes a deleted local board for good, with its tasks and attachments.
+export const purgeDeletedBoard = (entry) =>
+  localRequest("DELETE", `/deleted-boards/${encodeURIComponent(entry)}`).then(reloadDeletedBoards)
+
+export const useDeletedBoards = () => useAtomValue(deletedBoardsAtom)
 
 const reloadDesktopSheets = async ({ allowMigration = false } = {}) => {
   let list = await localRequest("GET", "/sheets")
@@ -223,12 +241,14 @@ const saveDesktopGithub = (next) => {
 
 if (localAvailable()) {
   reloadLocalBoards().catch(() => getDefaultStore().set(localBoardsAtom, []))
+  reloadDeletedBoards().catch(() => {})
   reloadDesktopSheets({ allowMigration: true }).catch(() => getDefaultStore().set(desktopSheetsAtom, []))
   reloadDesktopGithub({ allowMigration: true }).catch(() => getDefaultStore().set(desktopGithubAtom, []))
   // Boards, sheets, or GitHub boards added, renamed or removed by another window, CLI, or API.
   onLocalChange((change) => {
     if (change.kind === "boards") {
       reloadLocalBoards().catch(() => {})
+      reloadDeletedBoards().catch(() => {})
       reloadDesktopSheets().catch(() => {})
       reloadDesktopGithub().catch(() => {})
     }
@@ -438,26 +458,44 @@ export function useBoards() {
   }, [stored, persistSheets, persistGithub, isDesktop])
 
   // Removing a Google Sheet or GitHub board only forgets its settings. A local
-  // board's file is moved to the trash folder by the server (a promise, as above).
+  // board's file is moved to the trash folder by the server (a promise, as
+  // above), resolving with its entry there ({ entry, title }) to bring it back.
   const deleteBoard = useCallback((id) => {
     const target = boards.find((b) => b.id === id)
     const remaining = boards.filter((b) => b.id !== id)
     const next = () => switchBoard(remaining[0]?.id || "")
 
     if (target?.type === "local") {
-      return localRequest("DELETE", `/boards/${id}`).then(reloadLocalBoards).then(next)
+      return localRequest("DELETE", `/boards/${id}`)
+        .then(reloadLocalBoards)
+        .then(next)
+        .then(() => reloadDeletedBoards().catch(() => []))
+        .then((deleted) => deleted.find((each) => each.id === id) || null)
     }
     if (target?.type === "github") {
+      // What it kept for offline use goes with it.
+      forgetOfflineCopies(offlineCopyPrefix(target.owner, target.repo))
       const promise = persistGithub((prev) => prev.filter((b) => b.id !== id))
       if (promise) return promise.then(next)
       next()
       return undefined
     }
+    // What a Google Sheet board kept for offline use goes with it.
+    if (target?.sheetId) forgetOfflineCopies(sheetCopyPrefix(target.sheetId))
     const promise = persistSheets((prev) => prev.filter((b) => b.id !== id))
     if (!isDesktop && id === DEFAULT_BOARD_ID) writeLegacy(null)
     if (promise) return promise.then(next)
     next()
   }, [boards, persistSheets, persistGithub, isDesktop, switchBoard])
 
-  return { boards, currentBoard, loading, switchBoard, addBoard, updateCurrentBoard, importBoards, deleteBoard }
+  // Brings a deleted local board back from the trash folder and shows it. The
+  // server numbers its name when another board has it ("Home" → "Home (1)").
+  const restoreBoard = useCallback((entry) =>
+    localRequest("POST", `/deleted-boards/${encodeURIComponent(entry)}/restore`).then(async (restored) => {
+      await Promise.all([reloadLocalBoards(), reloadDeletedBoards().catch(() => {})])
+      switchBoard(restored.board.id)
+      return { board: toLocalBoard(restored.board), originalTitle: restored.originalTitle }
+    }), [switchBoard])
+
+  return { boards, currentBoard, loading, switchBoard, addBoard, updateCurrentBoard, importBoards, deleteBoard, restoreBoard }
 }

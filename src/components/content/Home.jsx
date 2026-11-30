@@ -19,6 +19,8 @@ import TaskCard, { PriorityBadge } from './TaskCard'
 import TaskColumn from './TaskColumn'
 import EditTask from './EditTaskDialog'
 import { dialogAtom } from './taskDialog'
+import { ScriptUpdateNotice } from './ScriptUpdateNotice'
+import { rememberScriptVersion, useScriptVersion } from '@/data/useScriptVersion'
 
 export { dialogAtom, PriorityBadge, PRIORITIES }
 
@@ -36,6 +38,9 @@ function Home() {
   // shouldn't load every partial ID), and closing it refreshes the board.
   const { source, columns, tasks, users, labels: boardLabels, columnsLoaded, tasksLoading, tasksUpdatedAt, reloadTasks, reloadLabels } =
     useBoardData(currentBoard, { paused: open })
+
+  // A Google Sheet board running an older Apps Script says what updating adds.
+  const scriptInfo = useScriptVersion(currentBoard, source)
 
   // Each board starts unfiltered.
   const boardId = currentBoard?.id
@@ -96,6 +101,9 @@ function Home() {
             {t("github.readOnlySettingsLink")}
           </button>
         </div>
+      )}
+      {!!currentBoard && online && scriptInfo.showUpdate && !notice && (
+        <ScriptUpdateNotice version={scriptInfo.version} latest={scriptInfo.latest} onDismiss={scriptInfo.dismiss} />
       )}
       {!!currentBoard && filter.open && !notice && (
         <FilterBar
@@ -287,6 +295,7 @@ function WHLKanban({
       { op: "saveTask", payload: task, options: saveOptions },
       {
         onSuccess: (result) => {
+          rememberScriptVersion(board?.scriptId, result?.scriptVersion)
           if (labelsChanged && result?.supportsLabels === false) {
             const persistedTask = { ...task, labels: prevLabels }
             setColumns(applyTask(persistedTask))

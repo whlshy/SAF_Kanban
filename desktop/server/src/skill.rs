@@ -187,6 +187,10 @@ saf-kanban-cli edit-board <board> [--name N] [--columns A,B,C] [--rename OLD=NEW
                           [--repo owner/repo|URL] [--token PAT | --token-env ENV] [--closed-limit N] [--sort-by updated|created|number]
                                           Update board settings; --labels/--rename-label work on local, Sheet (v7+), and GitHub
 saf-kanban-cli delete-board <board>       Delete a local board, or remove a Google Sheet / GitHub board from the list
+saf-kanban-cli deleted-boards             Deleted local boards (kept in the trash folder), newest first
+saf-kanban-cli restore-board <deleted board>
+                                          Bring a deleted local board back with its tasks and attachments
+                                          (its old id, its name, or an entry from deleted-boards)
 saf-kanban-cli import <file> [--password PWD]
                                           Import exported Sheet/GitHub settings (plain or encrypted) or a local board JSON
 saf-kanban-cli export [board...] [--sheets] [--github] [--out FILE] [--password PWD]
@@ -214,6 +218,7 @@ saf-kanban-cli export [board...] [--sheets] [--github] [--out FILE] [--password 
 - Removing a preset label via `edit-board --labels` is rejected (`LABEL_IN_USE`) if any task on the board still uses it; remove it from those tasks first (or rename it with `--rename-label OLD=NEW`, which updates all tasks).
 - For local boards, `--rename OLD=NEW` renames a column and its tasks follow it (a column that still has tasks can't be removed). For Google Sheet boards, columns and assignees are managed in the spreadsheet's `columns` and `users` tabs, while preset labels can be edited with `edit-board --labels` / `--rename-label` (requires Apps Script v7+; task labels require v6+).
 - Ask the user before deleting/closing tasks, deleting boards (`delete-board`), removing columns, or renaming boards.
+- A deleted local board isn't gone: `deleted-boards` lists the ones in the trash folder and `restore-board` brings one back as it was. If a board was deleted by mistake, restore it instead of creating it again. Google Sheet and GitHub boards removed with `delete-board` keep their data in the Sheet or on GitHub; add them again with `new-board`.
 - A deleted task (or closed GitHub issue) can be put back with `restore` (or `reopen`). If a task was deleted by mistake, restore it (find its id with `deleted`) instead of adding it again with `add`, which would make a different task. If its column was removed since, pass `--column`.
 - When a command fails it says why (an unknown column, a task id that doesn't exist, an older Apps Script version, read-only GitHub board, ...) and exits with a non-zero status; fix the command and try again.
 "#;

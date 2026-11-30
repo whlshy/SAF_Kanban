@@ -16,13 +16,10 @@ import { createdAtParts } from '@/lib/createdAt'
 import { useBoards } from '@/store/boards'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { useQueryClient } from '@tanstack/react-query'
+import { updateScriptUrl } from '@/lib/scriptVersion'
 
 const PAGE_SIZE = 50
 
-const UPDATE_SCRIPT_URL = {
-  "zh-TW": "https://github.com/whlshy/SAF_Kanban/blob/main/README.md#更新-apps-script",
-  en: "https://github.com/whlshy/SAF_Kanban/blob/main/README.en.md#update-the-apps-script",
-}
 
 export default function HistoryDialog({ closeDialog }) {
   const { currentBoard } = useBoards()
@@ -152,7 +149,7 @@ export default function HistoryDialog({ closeDialog }) {
       {state.status === "missing" && (
         <Box sx={{ py: 6, textAlign: 'center' }}>
           <Typography color="text.secondary" sx={{ mb: 1 }}>{t("history.missing")}</Typography>
-          <Link href={UPDATE_SCRIPT_URL[lang] || UPDATE_SCRIPT_URL.en} target="_blank" rel="noopener noreferrer">
+          <Link href={updateScriptUrl(lang)} target="_blank" rel="noopener noreferrer">
             {t("history.missingLink")}
           </Link>
         </Box>

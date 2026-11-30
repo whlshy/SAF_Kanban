@@ -13,6 +13,7 @@
 
 mod attachments;
 mod boards;
+pub use boards::{DeletedBoard, RestoredBoard};
 mod github;
 mod sheets;
 mod tasks;

@@ -174,6 +174,73 @@ async fn a_board_can_be_created_changed_and_removed() {
 }
 
 #[tokio::test]
+async fn a_deleted_board_can_be_brought_back_or_removed_for_good() {
+    let app = app();
+    assert_eq!(app.get("/api/deleted-boards").await, json!([]));
+
+    let (_, home) = app
+        .call(Method::POST, "/api/boards", json!({ "title": "Home" }))
+        .await;
+    let home_id = home["id"].as_str().unwrap().to_string();
+    app.task(&home_id, json!({ "title": "Milk" })).await;
+    let (status, _) = app
+        .call(Method::DELETE, &format!("/api/boards/{home_id}"), Value::Null)
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+
+    let deleted = app.get("/api/deleted-boards").await;
+    assert_eq!(deleted.as_array().unwrap().len(), 1);
+    assert_eq!(deleted[0]["id"], home_id.as_str());
+    assert_eq!(deleted[0]["title"], "Home");
+    assert_eq!(deleted[0]["taskCount"], 1);
+    assert_eq!(deleted[0]["hasAttachments"], false);
+    let entry = deleted[0]["entry"].as_str().unwrap().to_string();
+
+    // Another board took its name meanwhile: it comes back numbered.
+    app.call(Method::POST, "/api/boards", json!({ "title": "Home" }))
+        .await;
+    let (status, restored) = app
+        .call(
+            Method::POST,
+            &format!("/api/deleted-boards/{entry}/restore"),
+            Value::Null,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{restored}");
+    assert_eq!(restored["board"]["id"], home_id.as_str());
+    assert_eq!(restored["board"]["title"], "Home (1)");
+    assert_eq!(restored["originalTitle"], "Home");
+    assert_eq!(app.titles(&home_id, "").await, ["Milk"]);
+    assert_eq!(app.get("/api/deleted-boards").await, json!([]));
+
+    // Removed for good: gone from the trash folder, and can't come back.
+    app.call(Method::DELETE, &format!("/api/boards/{home_id}"), Value::Null)
+        .await;
+    let entry = app.get("/api/deleted-boards").await[0]["entry"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let (status, _) = app
+        .call(Method::DELETE, &format!("/api/deleted-boards/{entry}"), Value::Null)
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(app.get("/api/deleted-boards").await, json!([]));
+    assert!(!app.dir.join("trash").join(format!("{entry}.json")).exists());
+    for (method, path) in [
+        (Method::POST, format!("/api/deleted-boards/{entry}/restore")),
+        (Method::DELETE, format!("/api/deleted-boards/{entry}")),
+        (Method::DELETE, "/api/deleted-boards/..%2Fboards%2Fx".to_string()),
+    ] {
+        let (status, body) = app.call(method, &path, Value::Null).await;
+        assert_eq!(
+            (status, code(&body)),
+            (StatusCode::NOT_FOUND, "DELETED_BOARD_NOT_FOUND"),
+            "{path}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn tasks_can_be_created_edited_and_deleted() {
     let app = app();
     let board = app.board().await;
@@ -727,6 +794,76 @@ async fn every_change_is_announced() {
         json!({ "kind": "board", "boardId": board.id })
     );
     let _ = std::fs::remove_dir_all(dir);
+}
+
+#[tokio::test]
+async fn the_page_carries_a_content_security_policy_with_a_fresh_nonce() {
+    let dir =
+        std::env::temp_dir().join(format!("saf-kanban-test-{}", uuid::Uuid::new_v4().simple()));
+    let ui = dir.join("ui");
+    std::fs::create_dir_all(&ui).unwrap();
+    std::fs::write(
+        ui.join("index.html"),
+        "<html><head><script>var theme = 1;</script><script type=\"module\" src=\"/assets/app.js\"></script></head><body></body></html>",
+    )
+    .unwrap();
+    let app = App {
+        router: app_in(dir.join("data"), Some(ui)),
+        dir,
+    };
+    let load = || async {
+        let request = Request::builder()
+            .uri("/")
+            .header(header::HOST, format!("127.0.0.1:{PORT}"))
+            .body(Body::empty())
+            .unwrap();
+        let response = app.router.clone().oneshot(request).await.unwrap();
+        let headers = response.headers().clone();
+        let body = http_body_util::BodyExt::collect(response.into_body())
+            .await
+            .unwrap()
+            .to_bytes();
+        (headers, String::from_utf8(body.to_vec()).unwrap())
+    };
+
+    let (headers, html) = load().await;
+    let policy = headers[header::CONTENT_SECURITY_POLICY]
+        .to_str()
+        .unwrap()
+        .to_string();
+    let nonce = policy
+        .split("'nonce-")
+        .nth(1)
+        .and_then(|rest| rest.split('\'').next())
+        .unwrap()
+        .to_string();
+    assert!(nonce.len() >= 32, "{policy}");
+    // Both inline scripts carry it; the module script loads from this server.
+    assert_eq!(
+        html.matches(&format!("<script nonce=\"{nonce}\">")).count(),
+        2,
+        "{html}"
+    );
+    assert!(
+        html.contains("<script type=\"module\" src=\"/assets/app.js\">"),
+        "{html}"
+    );
+    for part in [
+        "default-src 'self'",
+        "object-src 'none'",
+        "frame-ancestors 'none'",
+        "connect-src 'self' https://sheets.googleapis.com https://script.google.com https://script.googleusercontent.com https://api.github.com",
+    ] {
+        assert!(policy.contains(part), "{part} missing from {policy}");
+    }
+    assert_eq!(headers[header::X_FRAME_OPTIONS], "DENY");
+
+    // A new page, a new nonce.
+    let (again, _) = load().await;
+    assert_ne!(
+        again[header::CONTENT_SECURITY_POLICY],
+        headers[header::CONTENT_SECURITY_POLICY]
+    );
 }
 
 #[tokio::test]
