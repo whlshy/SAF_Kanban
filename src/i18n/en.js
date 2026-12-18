@@ -151,6 +151,7 @@ export default {
   "task.description": "Description",
   "task.descriptionWrite": "Write",
   "task.descriptionPreview": "Preview",
+  "task.descriptionSplit": "Side by side",
   "task.descriptionPlaceholder": "Supports Markdown & Mermaid diagrams (headings, lists, checklists, code, tables, ```mermaid…)",
   "task.descriptionPlaceholderLocal": "Supports Markdown & Mermaid diagrams — paste or drop images (PNG / JPG / WebP / GIF)",
   "task.descriptionEmptyPreview": "Nothing to preview",

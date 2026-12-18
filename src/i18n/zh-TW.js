@@ -141,6 +141,7 @@ export default {
   "task.description": "描述",
   "task.descriptionWrite": "編輯",
   "task.descriptionPreview": "預覽",
+  "task.descriptionSplit": "並排",
   "task.descriptionPlaceholder": "支援 Markdown 與 Mermaid 流程圖（標題、清單、核取方塊、程式碼、表格、```mermaid…）",
   "task.descriptionPlaceholderLocal": "支援 Markdown 與 Mermaid 流程圖，也可直接貼上或拖曳圖片（PNG / JPG / WebP / GIF）",
   "task.descriptionEmptyPreview": "尚未輸入描述內容",
