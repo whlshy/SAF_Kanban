@@ -49,7 +49,7 @@
 
 - **看板與任務管理**
   - 支援三種獨立看板來源：**本機看板**（桌面版離線 JSON）、**Google Sheet 看板**（Apps Script）與 **GitHub Issues 看板**（直連單一 Repository 的 Issues，免自架伺服器；支援 Fine-grained PAT 讀寫或公開 Repo 唯讀模式）
-  - 新增、編輯、刪除 Task，設定 Priority（GitHub 看板改用原生 Labels）、Assignee（GitHub 看板支援多選）、Labels（常用標籤＋自由輸入，卡片依寬度動態摺疊 `+N`；GitHub 看板直接同步 Repo 標籤並自動隱藏狀態標籤）、Markdown 與 Mermaid 流程圖描述（含編輯／預覽切換、點擊圖片燈箱放大）與 Issue 連結（Jira、GitHub Issues `#123` 自動連結等）
+  - 新增、編輯、刪除 Task，設定 Priority（GitHub 看板改用原生 Labels）、Assignee（GitHub 看板支援多選）、Labels（常用標籤＋自由輸入，卡片依寬度動態摺疊 `+N`；GitHub 看板直接同步 Repo 標籤並自動隱藏狀態標籤）、Markdown 與 Mermaid 流程圖描述（編輯／預覽／左右並排同步捲動、點擊圖片燈箱放大；未儲存的修改自動存成草稿，誤關也不會遺失）與 Issue 連結（Jira、GitHub Issues `#123` 自動連結等）
   - 自訂欄位不限數量，支援同欄與跨欄拖曳排序（手機上長按拖曳，直式單欄左右滑動；GitHub 看板以狀態標籤與 Open/Closed 對應欄位，跨欄拖曳自動切換狀態標籤與 Close/Reopen）
   - 自動記錄任務建立時間（`createdAt`）與最後移入目前欄位的時間（`movedAt`），停駐提示框、描述與編輯視窗皆可查看
   - 即時搜尋與篩選（關鍵字、負責人、優先順序、標籤，點擊卡片標籤可直接切換篩選），篩選狀態下仍可拖曳排序
