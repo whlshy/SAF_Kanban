@@ -166,6 +166,8 @@ function WHLKanban({
   // Dragging and saving update it right away; reloading then confirms it.
   const [columns, setColumns] = React.useState({})
   const [dialogProps, setDialog] = useAtom(dialogAtom)
+  // Lets the task dialog ask before closing when it has unsaved changes.
+  const closeGuard = React.useRef(null)
   const t = useT()
   const write = useBoardWrite(source)
 
@@ -395,7 +397,7 @@ function WHLKanban({
         <AppDialog
           open={dialogProps.open}
           title={dialogProps.task?.id ? t("task.edit") : t("task.create")}
-          closeDialog={() => setDialog({ open: false })}
+          closeDialog={() => (closeGuard.current ? closeGuard.current() : setDialog({ open: false }))}
           persistent
           fullWidth
           maxWidth="lg"
@@ -414,6 +416,7 @@ function WHLKanban({
               supportsIssueIdEdit={supportsIssueIdEdit}
               hiddenLabels={hiddenLabels}
               onClose={() => setDialog({ open: false })}
+              closeGuardRef={closeGuard}
               onOk={handleEditTask}
               onDel={handleDelete}
             />

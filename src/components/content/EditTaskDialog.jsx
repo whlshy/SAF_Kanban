@@ -25,6 +25,8 @@ import { resolveIssueUrl } from '@/lib/issueUrl'
 import { parseLabels, taskLabels } from '@/lib/labels'
 import { message } from '@/lib/notify'
 import useSyncScroll from '@/lib/useSyncScroll'
+import { applyDraft, changedFields, draftKey, loadDraft, pickFields, pruneDrafts, removeDraft, saveDraft } from '@/lib/taskDraft'
+import { createdAtParts } from '@/lib/createdAt'
 import { LabelBadge } from './LabelBadge'
 import { taskTimes } from './taskDialog'
 
@@ -58,6 +60,10 @@ function normalizeAssigneeList(list = []) {
   return out
 }
 
+const DRAFT_FIELD_LABELS = {
+  title: "task.title", issueId: "task.jiraId", des: "task.description",
+  priority: "task.priority", assignee: "task.assignee", assignees: "task.assignee", labels: "task.labels",
+}
 const DESCRIPTION_MODE_KEY = "taskDescriptionMode"
 const DESCRIPTION_MODES = ["write", "preview", "split"]
 const DESCRIPTION_MODE_LABELS = { write: "task.descriptionWrite", preview: "task.descriptionPreview", split: "task.descriptionSplit" }
@@ -88,12 +94,34 @@ export default function EditTask({
   supportsIssueIdEdit = true,
   hiddenLabels = [],
   onClose, onOk, onDel,
+  closeGuardRef,
 }) {
-  const [data, setData] = useState(() => ({
+  // The task as it was when the dialog opened.
+  const [original] = useState(() => ({
     ...task,
     labels: taskLabels(task, { allowCommas: isGithub }),
     assignees: taskAssignees(task),
   }))
+  // Unsaved edits from last time come back on their own: only the fields that
+  // were edited, on top of the task as it is now.
+  const storageKey = draftKey(boardId || board?.id, task?.id)
+  const [restored, setRestored] = useState(() => {
+    pruneDrafts()
+    const draft = loadDraft(storageKey)
+    if (!draft) return null
+    // A new task opened with values filled in (recreated from history) is not the draft's.
+    if (!task?.id && (String(original.title || "").trim() || String(original.des || "").trim())) return null
+    const result = applyDraft(original, draft)
+    if (!result.edited.length && !draft.labelInput && !draft.assigneeInput) {
+      removeDraft(storageKey)
+      return null
+    }
+    return { ...result, savedAt: draft.savedAt, labelInput: draft.labelInput || "", assigneeInput: draft.assigneeInput || "" }
+  })
+  const [data, setData] = useState(() => (restored
+    ? { ...original, ...Object.fromEntries(restored.edited.map((f) => [f, restored.data[f]])) }
+    : original))
+  const finished = React.useRef(false)
   // Write, preview, or both side by side; remembered for next time. Side by
   // side needs a wide enough dialog, so narrow screens fall back to Write.
   const wide = useMediaQuery(SPLIT_QUERY, { noSsr: true })
@@ -106,8 +134,8 @@ export default function EditTask({
   // Adding images needs the text box on screen.
   const showEditor = () => { if (desTab === "preview") setDesTab("write") }
   const previewRef = React.useRef(null)
-  const [labelInput, setLabelInput] = useState("")
-  const [assigneeInput, setAssigneeInput] = useState("")
+  const [labelInput, setLabelInput] = useState(() => restored?.labelInput || "")
+  const [assigneeInput, setAssigneeInput] = useState(() => restored?.assigneeInput || "")
   const [loading, setLoading] = useState(false)
   const [uploadingCount, setUploadingCount] = useState(0)
   const [dragOver, setDragOver] = useState(false)
@@ -117,6 +145,68 @@ export default function EditTask({
   const { setAlert } = useAlertStore()
   const t = useT()
   useSyncScroll(textareaRef, previewRef, data?.des || "", desTab === "split")
+
+  const dirty = changedFields(pickFields(original), pickFields(data)).length > 0
+    || Boolean(labelInput.trim() || assigneeInput.trim())
+
+  // Every change is kept as a draft on this device until it is saved or given up.
+  React.useEffect(() => {
+    if (!storageKey || finished.current) return
+    if (dirty) saveDraft(storageKey, { base: pickFields(original), data: pickFields(data), labelInput, assigneeInput })
+    else removeDraft(storageKey)
+  }, [storageKey, dirty, data, labelInput, assigneeInput, original])
+
+  const finish = () => {
+    finished.current = true
+    removeDraft(storageKey)
+  }
+
+  // Closing with unsaved changes (✕ or Esc) asks first.
+  const requestClose = () => {
+    if (!dirty) {
+      finish()
+      onClose?.()
+      return
+    }
+    setAlert({
+      title: t("task.discard.title"),
+      content: t("task.discard.content"),
+      agreeLabel: t("task.discard.agree"),
+      cancelLabel: t("task.discard.cancel"),
+      agreeColor: "error",
+      handleAgree: (close) => {
+        close?.()
+        finish()
+        onClose?.()
+      },
+    })
+  }
+  React.useEffect(() => {
+    if (!closeGuardRef) return undefined
+    closeGuardRef.current = requestClose
+    return () => { if (closeGuardRef.current === requestClose) closeGuardRef.current = null }
+  })
+
+  // On the website, reloading or closing the tab with unsaved changes asks the
+  // browser to confirm. (The desktop app keeps running when its window
+  // closes, and the draft covers quitting it.)
+  React.useEffect(() => {
+    if (!dirty || localAvailable()) return undefined
+    const warn = (event) => {
+      event.preventDefault()
+      event.returnValue = ""
+    }
+    window.addEventListener("beforeunload", warn)
+    return () => window.removeEventListener("beforeunload", warn)
+  }, [dirty])
+
+  const discardDraft = () => {
+    removeDraft(storageKey)
+    setData(original)
+    setLabelInput("")
+    setAssigneeInput("")
+    setRestored(null)
+  }
   const uploadsEnabled = Boolean(canUploadImages && boardId && localAvailable())
   const { created, moved } = taskTimes(task)
   const timeParts = [
@@ -295,8 +385,10 @@ export default function EditTask({
 
   const handleCallback = (tf) => {
     setLoading(false)
-    if (tf)
+    if (tf) {
+      finish()
       onClose?.()
+    }
   }
 
   const handleSubmit = () => {
@@ -390,6 +482,32 @@ export default function EditTask({
   return (
     <>
       <DialogContent sx={{ '& .MuiTextField-root': { mb: 2 } }}>
+        {restored && (
+          <div
+            data-slot="task-draft-restored"
+            role="status"
+            className={`mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border px-3 py-2 text-sm ${
+              restored.conflicts.length
+                ? "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-400/40 dark:bg-amber-400/10 dark:text-amber-200"
+                : "border-blue-200 bg-blue-50 text-blue-900 dark:border-blue-400/40 dark:bg-blue-400/10 dark:text-blue-100"
+            }`}
+          >
+            <span className="min-w-0 flex-1">
+              {t(restored.conflicts.length ? "task.draft.restoredConflict" : "task.draft.restored", {
+                time: createdAtParts(new Date(restored.savedAt).toISOString())?.full || "",
+                fields: restored.conflicts.map((f) => t(DRAFT_FIELD_LABELS[f] || f)).join(t("task.draft.joiner")),
+              })}
+            </span>
+            <button
+              type="button"
+              onClick={discardDraft}
+              disabled={loading}
+              className="shrink-0 rounded px-2 py-0.5 text-sm font-medium underline-offset-2 hover:underline"
+            >
+              {t(restored.conflicts.length ? "task.draft.useLatest" : "task.draft.discard")}
+            </button>
+          </div>
+        )}
         {!supportsIssueIdEdit && task?.issueId && (
           <div className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
             {issueHref ? (
