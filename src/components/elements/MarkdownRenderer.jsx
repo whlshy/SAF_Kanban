@@ -15,6 +15,17 @@ import { isSafeUrl, parseAttachmentFilename, safeUrlTransform } from '@/lib/mark
 const MermaidBlock = React.lazy(() => import('./MermaidBlock'))
 const REMARK_PLUGINS = [remarkGfm, remarkBreaks]
 
+// Marks each top-level block with the source line it starts on (data-line),
+// so a side-by-side editor can keep its preview scrolled to the same place.
+const rehypeSourceLines = () => (tree) => {
+  for (const node of tree.children || []) {
+    if (node.type === "element" && node.position?.start?.line) {
+      node.properties = { ...node.properties, dataLine: node.position.start.line }
+    }
+  }
+}
+const SOURCE_LINE_PLUGINS = [rehypeSourceLines]
+
 function extractCodeText(children) {
   if (typeof children === "string") return children
   if (Array.isArray(children)) return children.map(extractCodeText).join("")
@@ -182,7 +193,7 @@ function MarkdownImage({ src, alt, boardId, onPreview, ...props }) {
   )
 }
 
-export default function MarkdownRenderer({ text, boardId, className = "" }) {
+export default function MarkdownRenderer({ text, boardId, className = "", sourceLines = false }) {
   const [lightbox, setLightbox] = React.useState(null)
 
   const components = React.useMemo(() => ({
@@ -250,6 +261,7 @@ export default function MarkdownRenderer({ text, boardId, className = "" }) {
       >
         <ReactMarkdown
           remarkPlugins={REMARK_PLUGINS}
+          rehypePlugins={sourceLines ? SOURCE_LINE_PLUGINS : undefined}
           urlTransform={safeUrlTransform}
           components={components}
         >

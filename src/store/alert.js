@@ -7,6 +7,10 @@ const initialState = {
   content: "",
   handleAgree: () => {},
   handleDisagree: () => {},
+  // Optional button wording and color; "Cancel" / "Confirm" otherwise.
+  agreeLabel: "",
+  cancelLabel: "",
+  agreeColor: "primary",
 }
 
 export const alertStateAtom = atom(initialState)

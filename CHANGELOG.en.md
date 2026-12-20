@@ -16,6 +16,22 @@ Website changes take effect as soon as they're released. The Apps Script has to 
 | v2 | 1.5.0 | Keeps deleted tasks in the `history` sheet; checks it's connected to the board's Sheet before writing; returns error codes and its version; adds `action=info` |
 | v1 | 1.0.0 | The script embedded in the README before 1.5.0 |
 
+## 1.27.0 and desktop app / CLI 0.12.0 — 2026-12-20
+
+Desktop app 0.5.0+ can update directly from inside the app, or download from [Releases](https://github.com/whlshy/SAF_Kanban/releases); the standalone CLI can be upgraded with the one-line install script. Data format is 100% backwards-compatible — **no Apps Script update needed**.
+
+### Added
+
+- **Side-by-side description editing (web and desktop)**:
+  - The description now has three modes, Write / Preview / Side by side; side by side shows the text on the left and the rendered Markdown (tables, code, checklists, images, Mermaid) on the right as you type.
+  - **Synced scrolling**: scrolling either side brings the other to the same place. It aligns by source line, so tall images, long tables or diagrams don't make the two drift apart, and the preview follows the cursor while typing.
+  - Side by side is the default on screens 768px and wider, and the chosen mode is remembered; phones and narrow screens keep Write / Preview. Pasting, dropping and uploading images work side by side too.
+- **Unsaved edits are never lost by closing by mistake (web and desktop)**:
+  - **Ask before closing**: with unsaved changes, Esc or ✕ asks "Discard your changes?", with Keep editing as the default; with no changes the dialog closes as before.
+  - **Automatic drafts**: every change is kept as a draft on this device only (never written to the board, so AI agents don't read half-written text). After a reload, a browser crash, or quitting or updating the desktop app, reopening the task (or New task) restores it automatically, showing when it was saved and a Discard draft button. Drafts are cleared on save, discard or after 30 days.
+  - **Only edited fields are applied**: a draft overrides just the fields you changed, so if an AI agent moved the card meanwhile, the move is kept; a field changed on both sides (the description, say) is named in an amber notice with Use the latest instead.
+  - **Leave-page warning on the website**: reloading or closing the tab with unsaved changes asks the browser to confirm first.
+
 ## 1.26.0 and desktop app / CLI 0.11.0 — 2026-11-30
 
 Desktop app 0.5.0+ can update directly from inside the app, or download from [Releases](https://github.com/whlshy/SAF_Kanban/releases); the standalone CLI can be upgraded with the one-line install script. Data format is 100% backwards-compatible — **no Apps Script update needed**.

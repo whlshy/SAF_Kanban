@@ -4,7 +4,7 @@ import useAlertStore from '../../../store/alert'
 import { useT } from '@/i18n'
 
 function Alert() {
-  const { open, closeAlert, title, content, handleAgree, handleDisagree } = useAlertStore()
+  const { open, closeAlert, title, content, handleAgree, handleDisagree, agreeLabel, cancelLabel, agreeColor } = useAlertStore()
   const t = useT()
 
   return (
@@ -21,9 +21,9 @@ function Alert() {
         </DialogContentText>
       </DialogContent>
       <DialogActions>
-        <Button onClick={() => { handleDisagree?.(); closeAlert() }}>{t("common.cancel")}</Button>
-        <Button onClick={() => handleAgree(closeAlert)} autoFocus>
-          {t("common.confirm")}
+        <Button onClick={() => { handleDisagree?.(); closeAlert() }} autoFocus={Boolean(cancelLabel)}>{cancelLabel || t("common.cancel")}</Button>
+        <Button onClick={() => handleAgree(closeAlert)} color={agreeColor || "primary"} autoFocus={!cancelLabel}>
+          {agreeLabel || t("common.confirm")}
         </Button>
       </DialogActions>
     </Dialog>
