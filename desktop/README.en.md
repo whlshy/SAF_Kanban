@@ -59,7 +59,7 @@ If you don't need the desktop GUI, install the standalone `saf-kanban-cli` binar
   curl -fsSL https://whlshy.github.io/SAF_Kanban/install.sh | sh
   ```
 
-- **Upgrade**: re-run the exact same install command to upgrade in place.
+- **Upgrade**: run `saf-kanban-cli update` to install the newest version (verified against SHA256SUMS.txt, and installed skills are refreshed; `--check` only checks), or re-run the same install command. The CLI that comes with the desktop app is updated by the app's in-app updater.
 - **Uninstall**:
   - Windows: `$env:SAF_KANBAN_UNINSTALL=1; irm https://whlshy.github.io/SAF_Kanban/install.ps1 | iex`
   - macOS / Linux: `curl -fsSL https://whlshy.github.io/SAF_Kanban/install.sh | sh -s -- --uninstall`
@@ -145,8 +145,9 @@ saf-kanban-cli import <file> [--password PWD]
                                           Import exported settings (Google Sheet / GitHub, plain or encrypted) or a local board JSON
 saf-kanban-cli export [board...] [--sheets] [--github] [--out FILE] [--password PWD]
                                           Export a local board (including referenced images) or Google Sheet / GitHub settings (--out - for stdout)
-saf-kanban-cli skill [--install [--target agents|claude|antigravity] | --into DIR]
-                                          Print or install the AI skill
+saf-kanban-cli skill [--install [--target agents|claude|antigravity] | --into DIR | --refresh]
+                                          Print or install the AI skill (--refresh rewrites only installed copies)
+saf-kanban-cli update [--check] [--force] Install the newest CLI (--check only checks; the desktop app's copy updates with the app)
 ```
 
 - `<board>` accepts a board ID or exact name; `<task>` is the task ID shown in brackets (for GitHub boards, the issue number such as `42` or `#42`). `move` accepts multiple task IDs.

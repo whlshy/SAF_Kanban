@@ -41,7 +41,7 @@ Use it right in the browser (stored in your own Google Sheet), install the Windo
 | Offline use | Read-only view of last loaded boards (Sheet and GitHub boards) | **Full offline read & write** for local boards; read-only view of last loaded Sheet / GitHub boards | **Full offline read & write** for local boards (Sheets require network) |
 | AI agent integration | Pair with standalone CLI (needs Apps Script v5+) | Claude Code, Codex, Cursor, Antigravity, etc. (Skill / CLI / MCP / HTTP API) | Claude Code, Codex, Cursor, Antigravity, etc. (Skill / CLI) |
 | Deleted task recovery | Recreate from history | Local boards can **restore in place** with original ID & column; deleted local boards can be brought back from the board menu | Both local & Google Sheet (v5+) boards can **restore in place** |
-| Updates | Reload prompt when the site updates | **In-app update check, verification, and install** (v0.5.0+) | Re-run the same install command to upgrade |
+| Updates | Reload prompt when the site updates | **In-app update check, verification, and install** (v0.5.0+) | `saf-kanban-cli update` upgrades in place (or re-run the install command) |
 
 ---
 

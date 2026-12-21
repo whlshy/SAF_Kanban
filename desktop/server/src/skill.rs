@@ -195,6 +195,7 @@ saf-kanban-cli import <file> [--password PWD]
                                           Import exported Sheet/GitHub settings (plain or encrypted) or a local board JSON
 saf-kanban-cli export [board...] [--sheets] [--github] [--out FILE] [--password PWD]
                                           Export a local board, or Sheet/GitHub settings (plain strips GitHub tokens)
+saf-kanban-cli update [--check]          Install the newest saf-kanban-cli (--check only tells whether there is one)
 ```
 
 - `<board>` is a board's id or its exact name. `<task>` is a task id, shown in brackets like `[3f9a1c2e]` (or an issue number like `42` / `#42` on GitHub boards).
@@ -220,5 +221,6 @@ saf-kanban-cli export [board...] [--sheets] [--github] [--out FILE] [--password 
 - Ask the user before deleting/closing tasks, deleting boards (`delete-board`), removing columns, or renaming boards.
 - A deleted local board isn't gone: `deleted-boards` lists the ones in the trash folder and `restore-board` brings one back as it was. If a board was deleted by mistake, restore it instead of creating it again. Google Sheet and GitHub boards removed with `delete-board` keep their data in the Sheet or on GitHub; add them again with `new-board`.
 - A deleted task (or closed GitHub issue) can be put back with `restore` (or `reopen`). If a task was deleted by mistake, restore it (find its id with `deleted`) instead of adding it again with `add`, which would make a different task. If its column was removed since, pass `--column`.
+- When the user asks to update the command line, run `update` (`update --check` only checks). The copy that came with the desktop app is updated by the app, and `update` says so.
 - When a command fails it says why (an unknown column, a task id that doesn't exist, an older Apps Script version, read-only GitHub board, ...) and exits with a non-zero status; fix the command and try again.
 "#;
