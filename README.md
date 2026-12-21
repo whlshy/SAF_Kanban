@@ -41,7 +41,7 @@
 | 離線使用 | 可唯讀檢視上次載入內容（Sheet 與 GitHub 看板） | 本機看板**完全離線讀寫**；Sheet／GitHub 看板可唯讀檢視上次內容 | 本機看板**完全離線讀寫**（Sheet 看板需網路） |
 | AI Agent 整合 | 可搭配純 CLI 操作（需 Apps Script v5 或以上） | 支援 Claude Code、Codex、Cursor、Antigravity 等（Skill / CLI / MCP / HTTP API） | 支援 Claude Code、Codex、Cursor、Antigravity 等（Skill / CLI） |
 | 刪除復原 | 從歷史紀錄重新建立 | 本機看板可直接**原樣復原**到原欄位與原位置；刪除的本機看板也能從看板選單救回 | 本機與 Google Sheet（v5 或以上）看板皆可**原樣復原** |
-| 更新方式 | 網站更新後自動提示重新整理 | 0.5.0 起支援 **App 內一鍵檢查、驗證並安裝更新** | 重跑同一行安裝指令即可升級 |
+| 更新方式 | 網站更新後自動提示重新整理 | 0.5.0 起支援 **App 內一鍵檢查、驗證並安裝更新** | `saf-kanban-cli update` 一行指令升級（或重跑安裝指令） |
 
 ---
 

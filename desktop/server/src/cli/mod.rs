@@ -8,6 +8,7 @@
 mod args;
 mod boards;
 mod format;
+mod update;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -79,7 +80,12 @@ Usage: saf-kanban-cli <command> [arguments] [--json] [--data-dir DIR]
                                   Print the AI agent skill, or install it: --install puts it
                                   where most agents (~/.agents/skills), Claude Code
                                   (~/.claude/skills) and Antigravity (~/.gemini/config/skills)
-                                  find it; --into DIR into another agent's skills folder
+                                  find it; --into DIR into another agent's skills folder;
+                                  --refresh rewrites only the skill files installed earlier
+  update [--check] [--force]      Install the newest saf-kanban-cli from GitHub Releases (checked
+                                  against SHA256SUMS.txt) and refresh installed skills; --check only
+                                  tells whether there is one. The copy that came with the desktop app
+                                  is updated by the app instead.
 
 <board> is a board's id or exact name; <task> is a task id (or issue number like 42 / #42 on GitHub).
 --description - and --append-description - read from standard input (UTF-8 or UTF-16).
@@ -141,9 +147,15 @@ fn collect_github_assignees(args: &Args) -> Vec<String> {
 
 /// Runs the command; returns what to print.
 fn run(args: &Args) -> Result<String, Failure> {
+    if args.command == "update" {
+        return update::cmd_update(args);
+    }
     if args.command == "skill" {
         args.expect(&[], &["into", "target"])?;
         let content = skill::skill_md(&skill::cli_path(), &args.data_dir);
+        if args.refresh {
+            return Ok(update::refresh_skills(&content));
+        }
         let failed = |error: std::io::Error| format!("Couldn't install the skill: {error}");
         if let Some(dir) = args.option("into") {
             if args.option("target").is_some() {

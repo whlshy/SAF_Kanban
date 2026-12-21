@@ -18,11 +18,14 @@ pub(super) struct Args {
     pub install: bool,
     pub sheets: bool,
     pub github: bool,
+    pub check: bool,
+    pub force: bool,
+    pub refresh: bool,
     pub data_dir: PathBuf,
 }
 
 /// Options that are given alone, without a value.
-const FLAGS: [&str; 6] = ["json", "install", "help", "version", "sheets", "github"];
+const FLAGS: [&str; 9] = ["json", "install", "help", "version", "sheets", "github", "check", "force", "refresh"];
 
 pub(super) fn parse(raw: Vec<String>) -> Result<Args, Failure> {
     let mut words = Vec::new();
@@ -89,6 +92,9 @@ pub(super) fn parse(raw: Vec<String>) -> Result<Args, Failure> {
         install: flags.iter().any(|flag| flag == "install"),
         sheets: flags.iter().any(|flag| flag == "sheets"),
         github: flags.iter().any(|flag| flag == "github"),
+        check: flags.iter().any(|flag| flag == "check"),
+        force: flags.iter().any(|flag| flag == "force"),
+        refresh: flags.iter().any(|flag| flag == "refresh"),
         data_dir,
     })
 }

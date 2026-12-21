@@ -59,7 +59,7 @@
   curl -fsSL https://whlshy.github.io/SAF_Kanban/install.sh | sh
   ```
 
-- **升級**：重跑同一行安裝指令即可覆寫為最新版。
+- **升級**：執行 `saf-kanban-cli update` 即可更新為最新版（下載後以 SHA256SUMS.txt 驗證，並同步更新已安裝的 skill；`--check` 只檢查不安裝），或重跑同一行安裝指令。桌面版內附的 CLI 會隨 App 內更新一起更新。
 - **解除安裝**：
   - Windows：`$env:SAF_KANBAN_UNINSTALL=1; irm https://whlshy.github.io/SAF_Kanban/install.ps1 | iex`
   - macOS / Linux：`curl -fsSL https://whlshy.github.io/SAF_Kanban/install.sh | sh -s -- --uninstall`
@@ -144,8 +144,9 @@ saf-kanban-cli import <檔案> [--password 密碼]
                                           匯入網頁／桌面版匯出的設定檔（Google Sheet／GitHub，支援明文與加密檔）或單一本機看板
 saf-kanban-cli export [看板...] [--sheets] [--github] [--out 檔案] [--password 密碼]
                                           匯出單一本機看板（內嵌引用的圖片附件），或匯出 Google Sheet／GitHub 設定（--out - 輸出至 stdout）
-saf-kanban-cli skill [--install [--target agents|claude|antigravity] | --into 資料夾]
-                                          印出或安裝 skill
+saf-kanban-cli skill [--install [--target agents|claude|antigravity] | --into 資料夾 | --refresh]
+                                          印出或安裝 skill（--refresh 只更新已安裝過的位置）
+saf-kanban-cli update [--check] [--force] 更新為最新版 CLI（--check 只檢查；桌面版內附的 CLI 請用 App 內更新）
 ```
 
 - `<看板>` 可填 ID 或名稱；`<任務>` 為方括號內的任務 ID（GitHub 看板為 Issue 編號，如 `42` 或 `#42`）。`move` 可一次指定多個任務 ID。
