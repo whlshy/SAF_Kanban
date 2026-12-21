@@ -16,6 +16,19 @@
 | v2 | 1.5.0 | 刪除的 Task 保存到 `history` 工作表；寫入前確認連到的是看板設定的 Sheet；回傳錯誤代碼與版本號；新增 `action=info` |
 | v1 | 1.0.0 | 1.5.0 以前寫在 README 裡的版本 |
 
+## 桌面版／CLI 0.13.0 — 2026-12-21
+
+桌面版 0.5.0 以上可直接於應用程式內更新，或到 [Releases](https://github.com/whlshy/SAF_Kanban/releases) 下載。純 CLI 版請最後一次重跑一鍵安裝腳本升級到 0.13.0，之後即可用 `saf-kanban-cli update` 更新。網站沒有變更。
+
+### 新增
+
+- **`saf-kanban-cli update`：CLI 自我更新**：
+  - 透過 `releases/latest` 找到最新版（不受 GitHub API 次數限制），下載對應平台的壓縮檔並以 Release 的 `SHA256SUMS.txt` 驗證；不符時不做任何變更。驗證後原地替換（Windows 會先把執行中的舊檔改名，下次執行時清除）。
+  - 更新後由新版重寫先前已安裝過的 AI skill（新增 `skill --refresh`：只更新已安裝過的位置，不會新建）。
+  - `--check` 只檢查有沒有新版，`--force` 重新安裝，並支援 `--json`。
+  - 與桌面版一起安裝的 CLI 不會自行更新，會提示改用 App 內更新，確保 App 與 CLI 版本一致。
+  - 內建 AI `SKILL.md` 同步說明 `update` 指令。
+
 ## 1.27.0 與桌面版／CLI 0.12.0 — 2026-12-20
 
 桌面版 0.5.0 以上可直接於應用程式內更新，或到 [Releases](https://github.com/whlshy/SAF_Kanban/releases) 下載；純 CLI 版可透過一鍵安裝腳本升級。資料格式完全向下相容，**不需更新 Apps Script**。

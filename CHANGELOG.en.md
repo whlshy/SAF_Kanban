@@ -16,6 +16,19 @@ Website changes take effect as soon as they're released. The Apps Script has to 
 | v2 | 1.5.0 | Keeps deleted tasks in the `history` sheet; checks it's connected to the board's Sheet before writing; returns error codes and its version; adds `action=info` |
 | v1 | 1.0.0 | The script embedded in the README before 1.5.0 |
 
+## Desktop app / CLI 0.13.0 — 2026-12-21
+
+Desktop app 0.5.0+ can update directly from inside the app, or download from [Releases](https://github.com/whlshy/SAF_Kanban/releases). For the standalone CLI, re-run the one-line install script one last time to get 0.13.0; from then on `saf-kanban-cli update` does it. The website is unchanged.
+
+### Added
+
+- **`saf-kanban-cli update`: the CLI updates itself**:
+  - Finds the newest release through `releases/latest` (no GitHub API rate limit), downloads this platform's archive and checks it against the release's `SHA256SUMS.txt`; on a mismatch nothing is changed. It then swaps the program in place (on Windows the running one is renamed first and removed next time).
+  - Skills installed earlier are then rewritten by the new version (new `skill --refresh`: only already-installed copies, never new ones).
+  - `--check` only tells whether there is a newer version, `--force` reinstalls, and `--json` is supported.
+  - The CLI installed with the desktop app doesn't update itself; it points to the app's in-app update so the app and its CLI stay on the same version.
+  - The built-in AI `SKILL.md` explains `update`.
+
 ## 1.27.0 and desktop app / CLI 0.12.0 — 2026-12-20
 
 Desktop app 0.5.0+ can update directly from inside the app, or download from [Releases](https://github.com/whlshy/SAF_Kanban/releases); the standalone CLI can be upgraded with the one-line install script. Data format is 100% backwards-compatible — **no Apps Script update needed**.
