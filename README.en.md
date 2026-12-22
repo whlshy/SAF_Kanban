@@ -1,4 +1,9 @@
-# <picture><source media="(prefers-color-scheme: dark)" srcset="design/icons/kanban-drag-frame-soft-dark.svg"><img src="design/icons/kanban-drag-frame-soft-light.svg" alt="" width="36" height="36" align="absmiddle"></picture> SAF Kanban
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/banner-dark.gif">
+    <img src="docs/banner-light.gif" alt="SAF Kanban" width="100%">
+  </picture>
+</h1>
 
 [繁體中文](README.md) | English
 
@@ -6,82 +11,142 @@
 [![Desktop / CLI version](https://img.shields.io/github/v/release/whlshy/SAF_Kanban?filter=desktop-v*&label=Desktop%20%2F%20CLI&color=0f766e)](https://github.com/whlshy/SAF_Kanban/releases/latest)
 [![Apps Script version](https://img.shields.io/badge/Apps%20Script-v7-16a34a)](#update-the-apps-script)
 
-**A personal kanban board with no backend to host — your data stays completely in your hands.**
-Use it right in the browser (stored in your own Google Sheet), install the Windows desktop app (local offline files), or install the standalone CLI with one command (Windows / macOS / Linux) so AI agents can manage both local and Google Sheet boards via Skill, CLI, or MCP.
+**A kanban board that remembers the to-dos for your AI agents.**
+You and your agent find a problem and talk it through; the agent writes the problem, the cause and the fix down as a card, sorted by column and label. In the next conversation it picks up from the board. You can drag and edit the same cards on screen.
 
-**[Open SAF Kanban](https://whlshy.github.io/SAF_Kanban/)** ｜ **[Download Desktop App & CLI](https://github.com/whlshy/SAF_Kanban/releases)** ｜ **[Changelog](CHANGELOG.en.md)**
+Works with Claude Code, Codex, Cursor, Antigravity and other AI tools. Boards live **on your own computer**, in **Google Sheets** or in **GitHub Issues** — no server to host, and the data stays in your hands.
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/preview-dark.png">
-    <img src="docs/preview-light.png" alt="SAF Kanban board preview" width="900">
-  </picture>
-</p>
+**[Open SAF Kanban](https://whlshy.github.io/SAF_Kanban/)** ｜ **[Download the desktop app & CLI](https://github.com/whlshy/SAF_Kanban/releases)** ｜ **[Changelog](CHANGELOG.en.md)**
 
 ## Table of Contents
 
-- [Web, Desktop App, or Standalone CLI?](#web-desktop-app-or-standalone-cli)
-- [Key Features](#key-features)
-- [Quick Setup (Google Sheet Web Version)](#quick-setup-google-sheet-web-version)
-- [Desktop App & Standalone CLI](#desktop-app--standalone-cli)
-- [More Ways to Use It](#more-ways-to-use-it)
+- [Let AI agents manage your boards](#let-ai-agents-manage-your-boards)
+- [Three kinds of boards](#three-kinds-of-boards)
+- [Web, desktop app and standalone CLI](#web-desktop-app-and-standalone-cli)
+- [Create a board](#create-a-board)
+- [Features](#features)
+- [More ways to use it](#more-ways-to-use-it)
 - [Update the Apps Script](#update-the-apps-script)
 - [FAQ](#faq)
-- [Data and Privacy](#data-and-privacy)
+- [Data and privacy](#data-and-privacy)
 - [Development](#development)
 
 ---
 
-## Web, Desktop App, or Standalone CLI?
+## Let AI agents manage your boards
 
-| | Web Version (Google Sheets) | Windows Desktop App | Standalone CLI (Windows / macOS / Linux) |
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/agent-memory-dark.svg">
+    <img src="docs/agent-memory-light.svg" alt="On Monday you talk a problem through and the agent files a card with the cause and plan; on Tuesday a new conversation reads the board and carries on" width="100%">
+  </picture>
+</p>
+
+Three steps to set up, then just talk to your agent:
+
+1. **Install the command line.** The Windows desktop app already includes it. If you only want it for your agents, install the standalone CLI with one line:
+   - Windows (PowerShell):
+     ```powershell
+     irm https://whlshy.github.io/SAF_Kanban/install.ps1 | iex
+     ```
+   - macOS / Linux:
+     ```bash
+     curl -fsSL https://whlshy.github.io/SAF_Kanban/install.sh | sh
+     ```
+2. **Install the skill.** Run `saf-kanban-cli skill --install`, or click install under **AI / API connection** at the top right of the desktop app. The skill is the manual your agent reads; it goes where Claude Code, Codex, Cursor, Antigravity, Gemini CLI, GitHub Copilot and others look for skills.
+3. **Tell your agent**, for example:
+   - "The first load sometimes returns 500. Find out why and file it on the Stock board, labeled bug."
+   - "What's left on the Stock board? Start with the highest priority."
+   - "This one is fixed. Add how to the description and move it to Done."
+   - "I deleted the Old project board by mistake. Bring it back."
+
+Agents can list, add, edit, move, delete and restore tasks, and manage columns, assignees and labels. On local boards they can also attach images and bring back a deleted board. The commands are the same for all three kinds of boards (Google Sheet boards need Apps Script v5+, or v6+ for labels).
+
+| Connection | For | Boards it can use | Must SAF Kanban be open? | Token needed? |
+| --- | --- | --- | --- | --- |
+| **Skill + command line (recommended)** | AI tools that can run commands (Claude Code, Codex, Cursor, Antigravity, etc.) | All three | No | No |
+| **MCP** (desktop app) | AI tools that can't run commands (such as Claude Desktop) | Local boards | stdio no; HTTP yes | stdio no; HTTP yes |
+| **HTTP API** (desktop app) | Your own programs | Local boards | Yes | Yes |
+
+- While the desktop app is open, changes an agent makes to a local board show up within about a second. Google Sheet and GitHub boards show them after the board is reloaded.
+- Mistakes can be undone: deleted tasks can be restored from history, and deleted local boards can be brought back.
+- The command line never prints GitHub tokens or Apps Script deployment IDs when it lists or changes boards.
+- For every command, MCP setup and the API, see the **[Desktop App & CLI Guide](desktop/README.en.md)**.
+
+---
+
+## Three kinds of boards
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/three-boards-dark.svg">
+    <img src="docs/three-boards-light.svg" alt="The same saf-kanban-cli command can write to a local board, a Google Sheet board or a GitHub Issues board" width="100%">
+  </picture>
+</p>
+
+| | Local board | Google Sheet board | GitHub Issues board |
 | --- | --- | --- | --- |
-| Where data lives | Your own Google Sheet | Local JSON files + shared Google Sheet list | Shares the exact same local files & Google Sheet list as desktop |
-| Installation | None — open in browser (optional PWA install) | Single installer (GUI + CLI), no admin rights needed | One-line command, single binary, no GUI app needed |
-| Offline use | Read-only view of last loaded boards (Sheet and GitHub boards) | **Full offline read & write** for local boards; read-only view of last loaded Sheet / GitHub boards | **Full offline read & write** for local boards (Sheets require network) |
-| AI agent integration | Pair with standalone CLI (needs Apps Script v5+) | Claude Code, Codex, Cursor, Antigravity, etc. (Skill / CLI / MCP / HTTP API) | Claude Code, Codex, Cursor, Antigravity, etc. (Skill / CLI) |
-| Deleted task recovery | Recreate from history | Local boards can **restore in place** with original ID & column; deleted local boards can be brought back from the board menu | Both local & Google Sheet (v5+) boards can **restore in place** |
-| Updates | Reload prompt when the site updates | **In-app update check, verification, and install** (v0.5.0+) | `saf-kanban-cli update` upgrades in place (or re-run the install command) |
+| Data lives in | JSON files on your computer | Your own Google Sheet | The issues of one GitHub repository |
+| Good for | Personal to-dos, offline work, agents that read and write a lot | Opening from any browser, sharing a board with others | Software projects: tasks are issues, next to the code |
+| What you need | The desktop app or the standalone CLI | A copy of the template and an Apps Script deployment | The repository URL; a GitHub token if you want to edit |
+| Works in | Desktop app, CLI | Web, desktop app, CLI | Web, desktop app, CLI |
+| Offline | Full read and write | Read-only view of what was last loaded | Read-only view of what was last loaded |
+| Columns | Your own | Your own | Mapped from status labels and open / closed; customizable |
+| Priority and labels | Priority + labels | Priority + labels | GitHub labels |
+| Deleted tasks | Restored in place | Recreated on screen; the CLI can restore in place (Apps Script v5+) | Closed as not planned; can be reopened |
+| Deleting the board | Moved to `trash/`; can be brought back | Only leaves the list; the Sheet is untouched | Only leaves the list; the repository is untouched |
+
+You can mix them: local, Sheet and GitHub boards share one board menu, and each has its own `?board=<ID>` URL for bookmarks or separate tabs.
 
 ---
 
-## Key Features
+## Web, desktop app and standalone CLI
 
-- **Boards & Tasks**
-  - Three independent board backends: **Local boards** (offline JSON on desktop), **Google Sheet boards** (Apps Script), and **GitHub Issues boards** (direct single-repo Issues integration with zero backend — Fine-grained PAT for read/write or blank token for public read-only viewing)
-  - Create, edit, and delete tasks with priority (GitHub boards hide Priority and use native labels), assignee (multi-select assignees on GitHub boards), labels (preset + freeform with dynamic width `+N` overflow; GitHub boards sync repo labels directly while hiding column status labels), Markdown & Mermaid diagram descriptions (Write / Preview / side-by-side with synced scrolling, click-to-zoom image lightbox; unsaved edits are kept as a draft, so closing by mistake loses nothing), and issue tracker links (Jira, auto-linked GitHub `#123` issues, etc.)
-  - Unlimited custom columns with within-column and cross-column drag-and-drop (long-press on phones; swipe column-by-column on portrait screens; GitHub boards map columns via status labels + open/closed state)
-  - Automatically tracks creation time (`createdAt`) and last column entry time (`movedAt`), visible in hover tooltips, task details, and the edit dialog
-  - Live search and filters (keyword, assignee, priority, label — click any label on a card to toggle filtering) — dragging still works while filtering
-- **Multiple Boards, Backups & History**
-  - Switch between multiple boards with `?board=<ID>` URLs for bookmarking or side-by-side tabs
-  - Export and import board settings as JSON, with optional in-browser **AES-GCM password encryption** (PBKDF2-SHA256; plain exports automatically strip GitHub tokens)
-  - Deleted tasks are kept in history with search and one-click recreate (in-place restore on desktop local boards; closed issues with one-click reopen on GitHub boards)
-- **Cross-Device & Desktop Experience**
-  - Traditional Chinese and English UI; light and dark themes
-  - Installable as a PWA with offline viewing of last loaded data
-  - Windows desktop app with local board image paste/drop/upload (embedded on JSON export), shared `sheets.json` & `github.json` with standalone CLI, system tray mode, autostart on sign-in, remembered window size & position, in-app updates, and AI agent tooling
+| | Web | Windows desktop app | Standalone CLI (Windows / macOS / Linux) |
+| --- | --- | --- | --- |
+| Boards | Google Sheet, GitHub | All three | All three |
+| Install | Nothing to install (can be added as a PWA) | One installer with the command line included; no admin rights | One line installs a single binary |
+| AI agents | Together with the standalone CLI | Skill, command line, MCP, HTTP API | Skill, command line |
+| Updates | Prompts you to reload | One click inside the app | `saf-kanban-cli update` |
+
+- **Web**: just open [SAF Kanban](https://whlshy.github.io/SAF_Kanban/).
+- **Windows desktop app**: download `SAF-Kanban_<version>_x64-setup.exe` from [Releases](https://github.com/whlshy/SAF_Kanban/releases) and run it. The installer isn't code-signed, so when Windows shows "Windows protected your PC", choose **More info → Run anyway**. During setup you can choose to add `saf-kanban-cli` to your user `PATH`.
+- **Standalone CLI**: use the install command under [Let AI agents manage your boards](#let-ai-agents-manage-your-boards). Later, `saf-kanban-cli update` upgrades it and refreshes the skills you installed.
+
+The desktop app and the CLI use the same data folder, so both show the same boards. See the **[Desktop App & CLI Guide (desktop/README.en.md)](desktop/README.en.md)** for details.
 
 ---
 
-## Quick Setup (Google Sheet Web Version)
+## Create a board
 
-Starting from the template is the fastest way — no sheets to create and no code to edit:
+Click the board name at the top left → **New board**, then pick a type.
 
-1. Open the [SAF Kanban template](https://docs.google.com/spreadsheets/d/1-gsXi8JZQrIwAiK6q2koaPp0resipV-G_0YFYOja7yc/copy) and click **Make a copy** to save it to your Google Drive (the sheets and Apps Script are already included).
+### Local board
+
+Choose **On this computer** and give it a name (desktop app only). From the command line:
+
+```bash
+saf-kanban-cli new-board Home
+```
+
+### Google Sheet board
+
+Starting from the template is the fastest way — no sheets to create and no code to paste:
+
+1. Open the [SAF Kanban template](https://docs.google.com/spreadsheets/d/1-gsXi8JZQrIwAiK6q2koaPp0resipV-G_0YFYOja7yc/copy) and click **Make a copy** to save it to your Google Drive (the sheets and Apps Script are included).
 2. In your copy, click **Share** at the top right and set **General access** to **Anyone with the link → Viewer**.
 3. Open **Extensions → Apps Script** and deploy it as a web app:
    - Click **Deploy → New deployment** → select type **Web app**
    - Set **Execute as** to **Me** and **Who has access** to **Anyone** → click **Deploy** and authorize
    - Copy the generated URL (`https://script.google.com/macros/s/.../exec`)
-4. Open [SAF Kanban](https://whlshy.github.io/SAF_Kanban/), click **Settings** (or **New board** in the top-left menu), paste your **Sheet URL** and **deployment URL**, and click **Create**.
+4. In SAF Kanban, choose **Google Sheet** when adding the board, paste the **Sheet URL** and the **deployment URL**, and click **Create**.
 
-> Full URLs are automatically parsed into IDs — no manual extraction needed. Settings live in your browser's Local Storage. After connecting, try adding, dragging, and deleting a test task to verify read/write access.
+> Full URLs are turned into IDs for you. After creating the board, add, drag and delete a test task to check that reading and writing work. From the command line: `saf-kanban-cli new-board Work --sheet <Sheet URL> --script <deployment URL>` (needs Apps Script v5+).
 
 <details>
 <summary><strong>Manual setup from scratch (and Google Sheet column specifications)</strong></summary>
 
-### 1. Create the sheets
+#### 1. Create the sheets
 
 Create a new Google Sheet with the sheets named exactly as below (case-sensitive, **no header rows — data starts on row 1**):
 
@@ -105,13 +170,13 @@ Create a new Google Sheet with the sheets named exactly as below (case-sensitive
 - `labels` (optional; Apps Script v7+ supports editing from Web Settings or CLI and auto-syncs new task labels): list preset label names in column A and semantic color names (`red`, `orange`, `amber`, `green`, `teal`, `blue`, `indigo`, `purple`, `pink`, `gray`) or `#RRGGBB` hex in column B (leave empty or omit the tab completely if not needed).
 - `history`: keeps deleted tasks (created automatically on first deletion if absent). Columns A–G match `kanban`; H is deletion time, I is creation time, J is column move time (v4+), and K is labels (v6+).
 
-### 2. Share and paste Apps Script
+#### 2. Share and paste Apps Script
 
 1. Set **Share → General access → Anyone with the link → Viewer** (nobody needs edit access; writes go through Apps Script).
 2. Open **Extensions → Apps Script**, replace the default code with [`apps-script/Code.gs`](apps-script/Code.gs), and save (leave `SPREADSHEET_ID` empty).
 3. Follow steps 3–4 of Quick Setup above to deploy and connect.
 
-### 3. Board settings reference
+#### 3. Board settings reference
 
 | Setting | Value |
 | --- | --- |
@@ -124,39 +189,42 @@ Create a new Google Sheet with the sheets named exactly as below (case-sensitive
 
 </details>
 
----
+### GitHub Issues board
 
-## Desktop App & Standalone CLI
+1. Choose **GitHub** when adding the board and paste `owner/repo` or the repository URL.
+2. To add, edit or drag tasks, enter a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) limited to this repository, with `Issues: Read and write` and `Metadata: Read-only`. Without a token, public repositories open read-only.
+3. Columns are mapped like this by default:
+   - `Todo`: open issues without a status label
+   - `In Progress`: label `status:in-progress`
+   - `In Review`: label `status:review`
+   - `Done`: closed issues (except those closed as not planned)
 
-### Windows Desktop App (GUI + CLI)
+   In **Settings** you can change the columns, status labels, how many closed issues to load and the sort order. Dragging to another column changes the status label, or closes or reopens the issue. Pull requests never appear on the board.
 
-If you'd rather keep boards offline on your own computer or combine a desktop window with AI agent tooling, install the Windows desktop app:
-
-1. Download the latest `SAF-Kanban_<version>_x64-setup.exe` from [Releases](https://github.com/whlshy/SAF_Kanban/releases) and run it (check the option on the welcome screen to add `saf-kanban-cli` to your user `PATH`).
-2. The installer isn't code-signed yet, so when Windows shows "Windows protected your PC", choose **More info → Run anyway**.
-3. Starting from `0.5.0`, future updates are detected automatically and can be **installed from inside the app**; any previously installed AI skill refreshes automatically on startup.
-
-### Standalone CLI (Windows / macOS / Linux, no desktop app needed)
-
-If you only need terminal or AI agent access (Claude Code, Codex, Cursor, Antigravity, etc.) for local or Google Sheet boards, install the single binary with one command:
-
-- **Windows (PowerShell)**:
-  ```powershell
-  irm https://whlshy.github.io/SAF_Kanban/install.ps1 | iex
-  ```
-- **macOS / Linux**:
-  ```bash
-  curl -fsSL https://whlshy.github.io/SAF_Kanban/install.sh | sh
-  ```
-
-Then run `saf-kanban-cli skill --install` to set up your AI agents, or `saf-kanban-cli import <exported.json>` to import Google Sheet boards exported from the web app (Google Sheet CLI operations require Apps Script v5+; task labels require v6+; editing preset labels & auto-sync require v7+). See the **[Desktop App & CLI Guide (desktop/README.en.md)](desktop/README.en.md)** for full details.
+From the command line: `saf-kanban-cli new-board Project --repo owner/repo --token-env GITHUB_TOKEN` (the token is read from the environment variable, so it doesn't end up in your shell history).
 
 ---
 
-## More Ways to Use It
+## Features
 
-### Multiple boards
-Click the board name at the top left → **New board** to manage separate boards (on desktop, local boards and Google Sheet boards work side by side and share the same board list with the CLI). URLs include `?board=<ID>` for bookmarking or opening boards in separate tabs. Deleting a Google Sheet board only removes its local/browser settings — your Sheet data is untouched.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/preview-dark.png">
+    <img src="docs/preview-light.png" alt="A SAF Kanban board" width="900">
+  </picture>
+</p>
+
+- **Tasks**: title, Markdown description (with Mermaid diagrams and an image lightbox), priority, assignee (several on GitHub boards), labels and issue links (Jira; GitHub `#123` links itself). Creation time and the time a task entered its column are recorded for you.
+- **Description editor**: write, preview, or both side by side with synced scrolling. What you typed but didn't save is kept as a draft and comes back the next time you open the task.
+- **Boards**: any number of columns, drag and drop within and across them (long-press on phones; swipe between columns in portrait). Search and filter by keyword, assignee, priority and label, and keep dragging while filtered.
+- **History**: deleted tasks are kept and can be searched, recreated or restored in place; the desktop app brings deleted local boards back from **Deleted boards**.
+- **Backup and moving**: export and import board settings, optionally encrypted with a password (AES-GCM). Plain exports leave out GitHub tokens.
+- **Interface**: Traditional Chinese and English, light and dark themes, installable as a PWA.
+- **Desktop app**: paste, drop or upload images on local boards; system tray, start at sign-in, in-app updates.
+
+---
+
+## More ways to use it
 
 ### Export, import & password encryption
 Click the board name → **Export settings** to save selected boards as a JSON file, and restore them in another browser, the desktop app, or the CLI (`saf-kanban-cli import`).
@@ -166,8 +234,10 @@ Click the board name → **Export settings** to save selected boards as a JSON f
 ### Search & filter
 Click the magnifier at the top right to filter by keyword (matches title, description, Issue ID, assignee, and labels; space-separated words must all match, case-insensitive), assignee (including Unassigned), priority, and label (including Unlabeled) — or click a label pill directly on any card to toggle it. Column counts switch to `matching / total`, and drag-and-drop continues to work.
 
-### Deleted tasks
-Click the clock icon at the top right to browse and search deleted tasks (newest first). Web boards let you **Recreate** a task in the first column with its old content; desktop local boards and the CLI (both local boards and Apps Script v5+ Google Sheet boards) support full in-place **Restore**.
+### Deleted tasks and boards
+- Click the clock icon at the top right to browse and search this board's deleted tasks (newest first). Google Sheet boards let you **Recreate** a task from its old content; local boards **Restore** it to the same column and position; GitHub boards show closed issues, which you can reopen with one click.
+- To restore a Google Sheet task with its original ID and times, use `saf-kanban-cli restore` (Apps Script v5+).
+- After deleting a local board in the desktop app, click **Undo** in the notice at the top. Later, open **Deleted boards** in the board menu to restore it or delete it for good.
 
 ### Install as an app (PWA) & offline viewing
 - Install via **Install app** in the top-left board menu on Chrome/Edge (desktop & Android), or **Share → Add to Home Screen** on iOS Safari.
@@ -190,6 +260,8 @@ How to update (your deployment ID stays the same, so SAF Kanban settings need no
 
 ## FAQ
 
+Most of these are about Google Sheet boards:
+
 - **Columns or tasks don't show up**: Check that sheets are named lowercase `columns` and `kanban`, data starts on row 1 (no header row), and `kanban` column E matches `columns` column A exactly.
 - **403 errors or can't read data**: Verify the Sheet is shared as **Anyone with the link → Viewer**.
 - **CORS error or write failures when adding/moving tasks**: Usually means the Apps Script didn't return JSON. Open `https://script.google.com/macros/s/DEPLOYMENT_ID/exec` in an **incognito window**:
@@ -200,10 +272,12 @@ How to update (your deployment ID stays the same, so SAF Kanban settings need no
 
 ---
 
-## Data and Privacy
+## Data and privacy
 
-- **Web version (Google Sheets)**: All task data lives in your own Google Sheet. Because the browser reads it directly, the Sheet must be viewable by anyone with the link — avoid storing passwords or secrets. Treat your Apps Script Deployment ID as sensitive. Offline caches stay only in your browser and are cleared when site data is cleared.
-- **Desktop app (local boards)**: Boards stay entirely on your computer and are never uploaded to external servers (see [Desktop security](desktop/README.en.md#security)).
+- **Local boards**: everything stays in a folder on your computer and is never uploaded to any server (see [Desktop security](desktop/README.en.md#security)).
+- **Google Sheet boards**: data lives in your own Google Sheet. The browser reads it directly, so the Sheet must be viewable by anyone with the link — don't keep passwords or secrets in it. The Apps Script deployment ID gives write access, so keep it private.
+- **GitHub Issues boards**: on the web, the token is kept only in this browser; the desktop app and CLI keep it in `github.json` in the data folder (`0600` on Unix). The command line never prints it, but any program that can read that folder or has the HTTP API token can, so use a fine-grained token limited to one repository.
+- Offline copies stay in this device's browser or desktop app, and are deleted when you remove the board or clear the site data.
 
 ---
 

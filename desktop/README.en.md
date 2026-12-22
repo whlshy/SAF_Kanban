@@ -72,14 +72,14 @@ If you don't need the desktop GUI, install the standalone `saf-kanban-cli` binar
 
 Click the robot icon (**AI / API**) at the top right to install the skill in one click; the data folder and command-line paths, plus the MCP and HTTP API addresses, token, and copyable snippets, are under **Advanced** (standalone CLI users can run `saf-kanban-cli skill --install` directly).
 
-| Method | Best for | Needs app open? | Needs token? |
-| --- | --- | --- | --- |
-| **Skill + CLI (Recommended)** | Claude Code, Codex, Cursor, Antigravity, Gemini CLI, GitHub Copilot, and any agent that supports Agent Skills or shell commands | No | No |
-| **MCP (stdio program)** | Claude Desktop and clients that spawn an MCP binary | No | No |
-| **MCP (HTTP URL)** | Claude Code, Cursor, and tools accepting an HTTP MCP endpoint | Yes | Yes |
-| **HTTP API** | Custom scripts and programs | Yes | Yes |
+| Method | Best for | Boards it can use | Needs app open? | Needs token? |
+| --- | --- | --- | --- | --- |
+| **Skill + CLI (Recommended)** | Claude Code, Codex, Cursor, Antigravity, Gemini CLI, GitHub Copilot, and any agent that supports Agent Skills or shell commands | Local, Google Sheet, GitHub | No | No |
+| **MCP (stdio program)** | Claude Desktop and clients that spawn an MCP binary | Local | No | No |
+| **MCP (HTTP URL)** | Claude Code, Cursor, and tools accepting an HTTP MCP endpoint | Local | Yes | Yes |
+| **HTTP API** | Custom scripts and programs | Local | Yes | Yes |
 
-> Methods that don't require the app to be open read and write the board files directly using `boards.lock` to prevent concurrent write conflicts. When SAF Kanban is open, external edits appear in the UI within a second.
+> Methods that don't require the app to be open read and write the board files directly using `boards.lock` to prevent concurrent write conflicts. When SAF Kanban is open, external changes to local boards and to the board list appear within about a second; tasks on Google Sheet and GitHub boards show up after the board is reloaded.
 
 ### Skill and Command Line (Recommended)
 
@@ -160,7 +160,7 @@ saf-kanban-cli update [--check] [--force] Install the newest CLI (--check only c
 
 ### MCP
 
-[MCP](https://modelcontextprotocol.io) exposes board operations as structured tools for AI agents.
+[MCP](https://modelcontextprotocol.io) exposes local board operations as structured tools for AI agents.
 
 - **Claude Code (HTTP URL, app must be running)**:
   ```bash

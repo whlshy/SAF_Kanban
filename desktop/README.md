@@ -72,14 +72,14 @@
 
 點畫面右上角的機器人圖示（「**AI / API 連線**」）可一鍵安裝 Skill；看板資料夾、命令列路徑，以及 MCP、HTTP API 的位址、權杖與可複製的設定收在「**進階**」裡（純 CLI 版則直接使用 `saf-kanban-cli skill --install`）。
 
-| 方式 | 適用工具 | SAF Kanban 要開著嗎 | 需要權杖嗎 |
-| --- | --- | --- | --- |
-| **Skill + 命令列（建議）** | Claude Code、Codex、Cursor、Antigravity、Gemini CLI、GitHub Copilot 等支援 Agent Skills 的工具；其餘只要能跑指令的 AI 也能直接用 CLI | 不用 | 不用 |
-| **MCP（stdio 啟動程式）** | Claude Desktop 等由工具自行啟動程式的用戶端 | 不用 | 不用 |
-| **MCP（HTTP 網址）** | Claude Code、Cursor 等可填 MCP 網址的工具 | 要 | 要 |
-| **HTTP API** | 自寫腳本或其他程式整合 | 要 | 要 |
+| 方式 | 適用工具 | 能操作的看板 | SAF Kanban 要開著嗎 | 需要權杖嗎 |
+| --- | --- | --- | --- | --- |
+| **Skill + 命令列（建議）** | Claude Code、Codex、Cursor、Antigravity、Gemini CLI、GitHub Copilot 等支援 Agent Skills 的工具；其餘只要能跑指令的 AI 也能直接用 CLI | 本機、Google Sheet、GitHub | 不用 | 不用 |
+| **MCP（stdio 啟動程式）** | Claude Desktop 等由工具自行啟動程式的用戶端 | 本機 | 不用 | 不用 |
+| **MCP（HTTP 網址）** | Claude Code、Cursor 等可填 MCP 網址的工具 | 本機 | 要 | 要 |
+| **HTTP API** | 自寫腳本或其他程式整合 | 本機 | 要 | 要 |
 
-> 不需開著的方式會直接讀寫資料夾中的看板檔案，並透過 `boards.lock` 檔案鎖避免同時寫入衝突；SAF Kanban 開著時，畫面會在一秒內自動顯示外部工具做的變更。
+> 不需開著的方式會直接讀寫資料夾中的看板檔案，並透過 `boards.lock` 檔案鎖避免同時寫入衝突；SAF Kanban 開著時，外部工具對本機看板與看板清單做的變更約一秒內就會顯示；Google Sheet 與 GitHub 看板裡的任務要重新載入看板才會看到。
 
 ### Skill 與命令列（建議）
 
@@ -159,7 +159,7 @@ saf-kanban-cli update [--check] [--force] 更新為最新版 CLI（--check 只�
 
 ### MCP
 
-[MCP](https://modelcontextprotocol.io) 讓 AI Agent 以工具呼叫的方式讀寫看板。
+[MCP](https://modelcontextprotocol.io) 讓 AI Agent 以工具呼叫的方式讀寫本機看板。
 
 - **Claude Code（HTTP 網址，需開啟 SAF Kanban）**：
   ```bash
