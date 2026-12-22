@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="960" height="378" viewBox="0 0 960 378" role="img" aria-label="Animation: one saf-kanban-cli command files the same bug card to a local board file, a Google Sheet row and a GitHub issue in turn">
+<style>
+.s{font-family:-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,&quot;Noto Sans&quot;,Helvetica,Arial,sans-serif} .m{font-family:ui-monospace,SFMono-Regular,&quot;SF Mono&quot;,Menlo,Consolas,&quot;Liberation Mono&quot;,monospace}
+.ink{fill:#e6edf3} .mu{fill:#9198a1} .fa{fill:#6e7681}
+.cardr{fill:#212830;stroke:#3d444d;stroke-width:1}
+.colr{fill:#151b23;stroke:#30363d;stroke-width:1}
+.ti{font-size:13px;font-weight:500;fill:#e6edf3}
+.bt{font-size:10px;font-weight:600}
+.hd{font-size:13px;font-weight:700;fill:#e6edf3}
+.cap{font-size:14px;font-weight:600;fill:#e6edf3}
+.sm{font-size:12.5px;fill:#9198a1}
+g[class],rect[class],circle[class]{transform-box:fill-box;transform-origin:center}
+.bn0{animation:bn0 10s linear infinite}@keyframes bn0{0%,2%{opacity:0}3%,30%{opacity:1}31%,100%{opacity:0}}
+.bn1{animation:bn1 10s linear infinite}@keyframes bn1{0%,34%{opacity:0}35%,62%{opacity:1}63%,100%{opacity:0}}
+.bn2{animation:bn2 10s linear infinite}@keyframes bn2{0%,66%{opacity:0}67%,94%{opacity:1}95%,100%{opacity:0}}
+.box0{animation:box0 10s linear infinite}@keyframes box0{0%,6%{stroke:#30363d}7%,24%{stroke:#4493f8}26%,100%{stroke:#30363d}}
+.pl0{animation:pl0 10s ease-in infinite}@keyframes pl0{0%,5%{opacity:0;transform:none}6%{opacity:1}10%{opacity:1;transform:translate(-316px,34px)}11%,100%{opacity:0;transform:translate(-316px,34px)}}
+.box1{animation:box1 10s linear infinite}@keyframes box1{0%,38%{stroke:#30363d}39%,56%{stroke:#4493f8}58%,100%{stroke:#30363d}}
+.pl1{animation:pl1 10s ease-in infinite}@keyframes pl1{0%,37%{opacity:0;transform:none}38%{opacity:1}42%{opacity:1;transform:translate(0px,34px)}43%,100%{opacity:0;transform:translate(0px,34px)}}
+.box2{animation:box2 10s linear infinite}@keyframes box2{0%,70%{stroke:#30363d}71%,88%{stroke:#4493f8}90%,100%{stroke:#30363d}}
+.pl2{animation:pl2 10s ease-in infinite}@keyframes pl2{0%,69%{opacity:0;transform:none}70%{opacity:1}74%{opacity:1;transform:translate(316px,34px)}75%,100%{opacity:0;transform:translate(316px,34px)}}
+.is{animation:is 10s cubic-bezier(.4,0,.2,1) infinite}@keyframes is{0%,73%{transform:none}76%,92%{transform:translateY(34px)}96%,100%{transform:none}}
+.nl0{opacity:0;animation:nl0 10s ease-out infinite}@keyframes nl0{0%,10%{opacity:0;transform:translateY(-6px)}13%,28%{opacity:1;transform:none}30%,100%{opacity:0}}
+.nl1{opacity:0;animation:nl1 10s ease-out infinite}@keyframes nl1{0%,42%{opacity:0;transform:translateY(-6px)}45%,60%{opacity:1;transform:none}62%,100%{opacity:0}}
+.nl2{opacity:0;animation:nl2 10s ease-out infinite}@keyframes nl2{0%,74%{opacity:0;transform:translateY(-6px)}77%,92%{opacity:1;transform:none}94%,100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.bn0,.nl0,.nl1,.nl2{opacity:1}.is{transform:translateY(34px)}}
+</style>
+<rect x="0.5" y="0.5" width="959" height="377" rx="16" fill="#0d1117" stroke="#30363d"/>
+<rect x="130" y="24" width="700" height="46" rx="12" fill="#010409" stroke="#30363d"/>
+<text class="m bn0" font-size="14.5" fill="#d6dde5" x="480" y="53" text-anchor="middle" opacity="0"><tspan fill="#f0885a">$</tspan> saf-kanban-cli add <tspan fill="#79c0ff">Home</tspan> "First load 500s" --labels bug</text>
+<text class="m bn1" font-size="14.5" fill="#d6dde5" x="480" y="53" text-anchor="middle" opacity="0"><tspan fill="#f0885a">$</tspan> saf-kanban-cli add <tspan fill="#79c0ff">Team</tspan> "First load 500s" --labels bug</text>
+<text class="m bn2" font-size="14.5" fill="#d6dde5" x="480" y="53" text-anchor="middle" opacity="0"><tspan fill="#f0885a">$</tspan> saf-kanban-cli add <tspan fill="#79c0ff">saf-kanban</tspan> "First load 500s" --labels bug</text>
+<rect class="box0" x="24" y="104" width="280" height="250" rx="14" fill="#151b23" stroke="#30363d" stroke-width="1.5"/>
+<text class="s cap" x="42" y="134">Local board</text><text class="s sm" x="42" y="324">JSON files on your computer</text><text class="s sm" x="42" y="342">Works fully offline</text>
+<path d="M480 70 C480 88 164 84 164 104" fill="none" stroke="#30363d" stroke-width="1.5" stroke-dasharray="4 5"/>
+<circle class="pl0" cx="480" cy="70" r="5" fill="#4493f8" opacity="0"/>
+<rect class="box1" x="340" y="104" width="280" height="250" rx="14" fill="#151b23" stroke="#30363d" stroke-width="1.5"/>
+<text class="s cap" x="358" y="134">Google Sheet board</text><text class="s sm" x="358" y="324">A spreadsheet you own</text><text class="s sm" x="358" y="342">Open it from any browser</text>
+<path d="M480 70 C480 88 480 84 480 104" fill="none" stroke="#30363d" stroke-width="1.5" stroke-dasharray="4 5"/>
+<circle class="pl1" cx="480" cy="70" r="5" fill="#4493f8" opacity="0"/>
+<rect class="box2" x="656" y="104" width="280" height="250" rx="14" fill="#151b23" stroke="#30363d" stroke-width="1.5"/>
+<text class="s cap" x="674" y="134">GitHub Issues board</text><text class="s sm" x="674" y="324">The issues of one repository</text><text class="s sm" x="674" y="342">Tasks live next to the code</text>
+<path d="M480 70 C480 88 796 84 796 104" fill="none" stroke="#30363d" stroke-width="1.5" stroke-dasharray="4 5"/>
+<circle class="pl2" cx="480" cy="70" r="5" fill="#4493f8" opacity="0"/>
+<rect x="42" y="150" width="244" height="150" rx="8" fill="#010409"/><text class="m" font-size="11" fill="#7d8794" x="54" y="170">boards/4f0c2a91.json</text>
+<text class="m" font-size="11.5" fill="#d6dde5" x="54" y="192">{ "title": "Status bar tour",</text>
+<text class="m" font-size="11.5" fill="#d6dde5" x="54" y="210">&#160;&#160;"labels": ["feat"] },</text>
+<text class="m" font-size="11.5" fill="#d6dde5" x="54" y="228">{ "title": "Competitor issues",</text>
+<text class="m" font-size="11.5" fill="#d6dde5" x="54" y="246">&#160;&#160;"labels": ["research"] },</text>
+<g class="nl0"><rect x="48" y="263" width="232" height="34" rx="4" fill="#12294a"/><text class="m" font-size="11.5" fill="#79c0ff" x="54" y="276">{ "title": "First load 500s",</text><text class="m" font-size="11.5" fill="#79c0ff" x="54" y="293">&#160;&#160;"labels": ["bug"] }</text></g>
+<rect x="358" y="150" width="244" height="150" rx="8" fill="#212830" stroke="#30363d"/>
+<text class="s" font-size="11" font-weight="600" fill="#9198a1" x="368" y="168">B  Title</text>
+<text class="s" font-size="11" font-weight="600" fill="#9198a1" x="480" y="168">E  Column</text>
+<text class="s" font-size="11" font-weight="600" fill="#9198a1" x="544" y="168">J  Labels</text>
+<line x1="358" y1="176" x2="602" y2="176" stroke="#30363d"/>
+<text class="s" font-size="11.5" fill="#e6edf3" x="368" y="196">Status bar tour</text>
+<text class="s" font-size="11.5" fill="#e6edf3" x="480" y="196">Todo</text>
+<text class="s" font-size="11.5" fill="#e6edf3" x="544" y="196">feat</text>
+<line x1="358" y1="206" x2="602" y2="206" stroke="#30363d"/>
+<text class="s" font-size="11.5" fill="#e6edf3" x="368" y="226">Competitor issues</text>
+<text class="s" font-size="11.5" fill="#e6edf3" x="480" y="226">Todo</text>
+<text class="s" font-size="11.5" fill="#e6edf3" x="544" y="226">research</text>
+<line x1="358" y1="236" x2="602" y2="236" stroke="#30363d"/>
+<text class="s" font-size="11.5" fill="#e6edf3" x="368" y="256">Move bookmark</text>
+<text class="s" font-size="11.5" fill="#e6edf3" x="480" y="256">Done</text>
+<text class="s" font-size="11.5" fill="#e6edf3" x="544" y="256">feat</text>
+<line x1="470" y1="152" x2="470" y2="298" stroke="#30363d"/>
+<line x1="534" y1="152" x2="534" y2="298" stroke="#30363d"/>
+<line x1="358" y1="266" x2="602" y2="266" stroke="#30363d"/>
+<g class="nl1"><rect x="359" y="267" width="242" height="30" fill="#12301b"/><text class="s" font-size="11.5" font-weight="700" fill="#e6edf3" x="368" y="287">First load 500s</text><text class="s" font-size="11.5" font-weight="700" fill="#e6edf3" x="480" y="287">Todo</text><text class="s" font-size="11.5" font-weight="700" fill="#e6edf3" x="544" y="287">bug</text></g>
+<rect x="674" y="150" width="244" height="150" rx="8" fill="#212830" stroke="#30363d"/>
+<g class="is"><circle cx="692" cy="170" r="6" fill="none" stroke="#3fb950" stroke-width="1.8"/><circle cx="692" cy="170" r="1.6" fill="#3fb950"/><text class="s" font-size="12" font-weight="600" fill="#e6edf3" x="706" y="174">Move bookmark</text><text class="s" font-size="11" fill="#9198a1" x="906" y="174" text-anchor="end">#41</text></g>
+<g class="is"><circle cx="692" cy="204" r="6" fill="none" stroke="#3fb950" stroke-width="1.8"/><circle cx="692" cy="204" r="1.6" fill="#3fb950"/><text class="s" font-size="12" font-weight="600" fill="#e6edf3" x="706" y="208">Status bar tour</text><text class="s" font-size="11" fill="#9198a1" x="906" y="208" text-anchor="end">#40</text></g>
+<g class="is"><circle cx="692" cy="238" r="6" fill="none" stroke="#3fb950" stroke-width="1.8"/><circle cx="692" cy="238" r="1.6" fill="#3fb950"/><text class="s" font-size="12" font-weight="600" fill="#e6edf3" x="706" y="242">Competitor issues</text><text class="s" font-size="11" fill="#9198a1" x="906" y="242" text-anchor="end">#38</text></g>
+<g class="nl2"><rect x="675" y="155" width="242" height="32" rx="7" fill="#12294a"/><circle cx="692" cy="171" r="6" fill="none" stroke="#3fb950" stroke-width="1.8"/><circle cx="692" cy="171" r="1.6" fill="#3fb950"/><text class="s" font-size="12" font-weight="700" fill="#e6edf3" x="706" y="175">First load 500s</text><g class=""><rect x="814" y="163" width="40" height="17" rx="8.5" fill="#2d1416" stroke="#6b2b2e"/><circle cx="823" cy="171.5" r="3" fill="#ef4444"/><text class="s" font-size="10.5" font-weight="600" fill="#fca5a5" x="830" y="175.5">bug</text></g><text class="s" font-size="11" fill="#9198a1" x="906" y="175" text-anchor="end">#42</text></g>
+</svg>

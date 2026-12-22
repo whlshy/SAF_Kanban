@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="960" height="356" viewBox="0 0 960 356" role="img" aria-label="Animation: you and an AI agent find a bug on Monday and it files a card with the cause and plan; on Tuesday a new conversation asks what is left and the agent reads the board">
+<style>
+.s{font-family:-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,&quot;Noto Sans&quot;,Helvetica,Arial,sans-serif} .m{font-family:ui-monospace,SFMono-Regular,&quot;SF Mono&quot;,Menlo,Consolas,&quot;Liberation Mono&quot;,monospace}
+.ink{fill:#1f2328} .mu{fill:#59636e} .fa{fill:#818b98}
+.cardr{fill:#ffffff;stroke:#d1d9e0;stroke-width:1}
+.colr{fill:#f6f8fa;stroke:#d1d9e0;stroke-width:1}
+.ti{font-size:13px;font-weight:500;fill:#1f2328}
+.bt{font-size:10px;font-weight:600}
+.hd{font-size:13px;font-weight:700;fill:#1f2328}
+.cap{font-size:14px;font-weight:600;fill:#1f2328}
+.sm{font-size:12.5px;fill:#59636e}
+g[class],rect[class],circle[class]{transform-box:fill-box;transform-origin:center}
+.y1{animation:ap_y1 11s linear infinite}@keyframes ap_y1{0%,2%{opacity:0;transform:translateY(4px)}4.0%,91%{opacity:1;transform:none}95%,100%{opacity:0}}.y1{opacity:0}
+.y2{animation:ap_y2 11s linear infinite}@keyframes ap_y2{0%,6%{opacity:0;transform:translateY(4px)}8.0%,91%{opacity:1;transform:none}95%,100%{opacity:0}}.y2{opacity:0}
+.a1{animation:ap_a1 11s linear infinite}@keyframes ap_a1{0%,13%{opacity:0;transform:translateY(4px)}15.0%,91%{opacity:1;transform:none}95%,100%{opacity:0}}.a1{opacity:0}
+.dt0{animation:dt0 11s linear infinite}@keyframes dt0{0%,18%{opacity:0;transform:none}19%{opacity:1}22%{opacity:1;transform:translateX(22px)}23%,100%{opacity:0;transform:translateX(22px)}}
+.dt1{animation:dt1 11s linear infinite}@keyframes dt1{0%,40%{opacity:0;transform:none}41%{opacity:1}44%{opacity:1;transform:translateX(22px)}45%,100%{opacity:0;transform:translateX(22px)}}
+.cardb{animation:cardb 11s linear infinite}@keyframes cardb{0%,21%{stroke:#d1d9e0}22%,36%{stroke:#1976d2}40%,100%{stroke:#d1d9e0}}
+.ln0{animation:ap_ln0 11s linear infinite}@keyframes ap_ln0{0%,22%{opacity:0;transform:translateY(4px)}24.0%,91%{opacity:1;transform:none}95%,100%{opacity:0}}.ln0{opacity:0}
+.ln1{animation:ap_ln1 11s linear infinite}@keyframes ap_ln1{0%,26%{opacity:0;transform:translateY(4px)}28.0%,91%{opacity:1;transform:none}95%,100%{opacity:0}}.ln1{opacity:0}
+.ln2{animation:ap_ln2 11s linear infinite}@keyframes ap_ln2{0%,26%{opacity:0;transform:translateY(4px)}28.0%,91%{opacity:1;transform:none}95%,100%{opacity:0}}.ln2{opacity:0}
+.ln3{animation:ap_ln3 11s linear infinite}@keyframes ap_ln3{0%,30%{opacity:0;transform:translateY(4px)}32.0%,91%{opacity:1;transform:none}95%,100%{opacity:0}}.ln3{opacity:0}
+.ln4{animation:ap_ln4 11s linear infinite}@keyframes ap_ln4{0%,34%{opacity:0;transform:translateY(4px)}36.0%,91%{opacity:1;transform:none}95%,100%{opacity:0}}.ln4{opacity:0}
+.td0{animation:ap_td0 11s linear infinite}@keyframes ap_td0{0%,57%{opacity:0;transform:translateY(4px)}59.0%,91%{opacity:1;transform:none}95%,100%{opacity:0}}.td0{opacity:0}
+.td1{animation:ap_td1 11s linear infinite}@keyframes ap_td1{0%,59%{opacity:0;transform:translateY(4px)}61.0%,91%{opacity:1;transform:none}95%,100%{opacity:0}}.td1{opacity:0}
+.td2{animation:ap_td2 11s linear infinite}@keyframes ap_td2{0%,61%{opacity:0;transform:translateY(4px)}63.0%,91%{opacity:1;transform:none}95%,100%{opacity:0}}.td2{opacity:0}
+.y3{animation:ap_y3 11s linear infinite}@keyframes ap_y3{0%,46%{opacity:0;transform:translateY(4px)}48.0%,91%{opacity:1;transform:none}95%,100%{opacity:0}}.y3{opacity:0}
+.tl{animation:ap_tl 11s linear infinite}@keyframes ap_tl{0%,53%{opacity:0;transform:translateY(4px)}55.0%,91%{opacity:1;transform:none}95%,100%{opacity:0}}.tl{opacity:0}
+.a3{animation:ap_a3 11s linear infinite}@keyframes ap_a3{0%,68%{opacity:0;transform:translateY(4px)}70.0%,91%{opacity:1;transform:none}95%,100%{opacity:0}}.a3{opacity:0}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.a1,.a3,.ln0,.ln1,.ln2,.ln3,.ln4,.td0,.td1,.td2,.tl,.y1,.y2,.y3{opacity:1}}
+</style>
+<rect x="0.5" y="0.5" width="959" height="355" rx="16" fill="#ffffff" stroke="#d1d9e0"/>
+<text class="s cap" x="24" y="40">You talk it through</text><text class="s sm" x="24" y="60">in Claude Code, Codex, Cursor…</text>
+<text class="s cap" x="338" y="40">Your agent files a card</text><text class="s sm" x="338" y="60">cause, evidence, plan</text>
+<text class="s cap" x="652" y="40">Next conversation</text><text class="s sm" x="652" y="60">the agent reads the board</text>
+<rect x="24" y="80" width="284" height="220" rx="12" fill="#ffffff" stroke="#d1d9e0"/><text class="s" font-size="11.5" font-weight="600" fill="#59636e" x="38" y="101">Monday</text><line x1="24" y1="112" x2="308" y2="112" stroke="#d1d9e0"/>
+<g class="y1"><rect x="102" y="126" width="192" height="28" rx="10" fill="#1976d2"/><text class="s" font-size="12.5" font-weight="500" fill="#fff" x="113" y="144.5">First load sometimes 500s.</text></g>
+<g class="y2"><rect x="82" y="160" width="212" height="28" rx="10" fill="#1976d2"/><text class="s" font-size="12.5" font-weight="500" fill="#fff" x="93" y="178.5">Find out why. Fix it tomorrow.</text></g>
+<g class="a1"><circle cx="48" cy="220" r="10" fill="#c4562b"/><text class="s" font-size="8.5" font-weight="800" fill="#fff" x="48" y="223" text-anchor="middle">AI</text><rect x="64" y="206" width="168" height="28" rx="10" fill="#eff2f5"/><text class="s" font-size="12.5" font-weight="500" fill="#1f2328" x="75" y="224.5">Found it. Filed as a bug.</text></g>
+<path d="M312 190 L334 190" stroke="#d1d9e0" stroke-width="2"/><path d="M328 185 L334 190 L328 195" fill="none" stroke="#d1d9e0" stroke-width="2"/>
+<circle class="dt0" cx="312" cy="190" r="5" fill="#c4562b" opacity="0"/>
+<path d="M626 190 L648 190" stroke="#d1d9e0" stroke-width="2"/><path d="M642 185 L648 190 L642 195" fill="none" stroke="#d1d9e0" stroke-width="2"/>
+<circle class="dt1" cx="626" cy="190" r="5" fill="#c4562b" opacity="0"/>
+<rect class="cardb" x="338" y="80" width="288" height="220" rx="12" fill="#ffffff" stroke="#d1d9e0"/>
+<text class="s" font-size="15" font-weight="700" fill="#1f2328" x="354" y="110">First load 500s</text><rect x="574" y="96" width="36" height="17" rx="5" fill="#ffebe9"/><text class="s bt" x="592.0" y="108" text-anchor="middle" fill="#cf222e">High</text>
+<g class=""><rect x="354" y="122" width="40" height="17" rx="8.5" fill="#fef2f2" stroke="#fecaca"/><circle cx="363" cy="130.5" r="3" fill="#ef4444"/><text class="s" font-size="10.5" font-weight="600" fill="#b91c1c" x="370" y="134.5">bug</text></g><text class="s" font-size="11.5" fill="#59636e" x="402" y="135">Todo · Claude</text>
+<line x1="354" y1="150" x2="610" y2="150" stroke="#d1d9e0"/>
+<text class="s ln0" font-size="12.5" fill="#1f2328" x="354" y="174"><tspan font-weight="700">Mon · You:</tspan> first load sometimes 500s.</text>
+<text class="s ln1" font-size="12.5" fill="#1f2328" x="354" y="196"><tspan font-weight="700">Cause:</tspan> two first requests race</text>
+<text class="s ln2" font-size="12.5" fill="#1f2328" x="354" y="218">on one insert.</text>
+<text class="s ln3" font-size="12.5" fill="#1f2328" x="354" y="240"><tspan class="m" font-size="11.5" fill="#c4562b">checkSession.sql:69</tspan></text>
+<text class="s ln4" font-size="12.5" fill="#1f2328" x="354" y="262"><tspan font-weight="700">Plan:</tspan> lock the row, retry once.</text>
+<rect x="652" y="80" width="284" height="220" rx="12" fill="#ffffff" stroke="#d1d9e0"/><text class="s" font-size="11.5" font-weight="600" fill="#59636e" x="666" y="101">Tuesday · new conversation</text><line x1="652" y1="112" x2="936" y2="112" stroke="#d1d9e0"/>
+<g class="y3"><rect x="724" y="124" width="198" height="28" rx="10" fill="#1976d2"/><text class="s" font-size="12.5" font-weight="500" fill="#fff" x="735" y="142.5">What's left from yesterday?</text></g>
+<text class="m tl" font-size="11" fill="#59636e" x="666" y="174"><tspan fill="#c4562b">●</tspan> saf-kanban-cli tasks Stock</text>
+<g class="td0"><text class="s" font-size="12" font-weight="600" fill="#1f2328" x="680" y="198">First load 500s</text><g class=""><rect x="808" y="186" width="40" height="17" rx="8.5" fill="#fef2f2" stroke="#fecaca"/><circle cx="817" cy="194.5" r="3" fill="#ef4444"/><text class="s" font-size="10.5" font-weight="600" fill="#b91c1c" x="824" y="198.5">bug</text></g></g>
+<g class="td1"><text class="s" font-size="12" font-weight="600" fill="#1f2328" x="680" y="219">Status bar tour</text><g class=""><rect x="808" y="207" width="42" height="17" rx="8.5" fill="#faf5ff" stroke="#e9d5ff"/><circle cx="817" cy="215.5" r="3" fill="#a855f7"/><text class="s" font-size="10.5" font-weight="600" fill="#7e22ce" x="824" y="219.5">feat</text></g></g>
+<g class="td2"><text class="s" font-size="12" font-weight="600" fill="#1f2328" x="680" y="240">Competitor issues</text><g class=""><rect x="808" y="228" width="66" height="17" rx="8.5" fill="#f0fdfa" stroke="#99f6e4"/><circle cx="817" cy="236.5" r="3" fill="#14b8a6"/><text class="s" font-size="10.5" font-weight="600" fill="#0f766e" x="824" y="240.5">research</text></g></g>
+<g class="a3"><circle cx="676" cy="274" r="10" fill="#c4562b"/><text class="s" font-size="8.5" font-weight="800" fill="#fff" x="676" y="277" text-anchor="middle">AI</text><rect x="692" y="260" width="170" height="28" rx="10" fill="#eff2f5"/><text class="s" font-size="12.5" font-weight="500" fill="#1f2328" x="703" y="278.5">Starting with the 500 bug.</text></g>
+<text class="s sm" x="24" y="334">The board is your agents' memory: what was found, what was decided, what is still left.</text>
+</svg>
