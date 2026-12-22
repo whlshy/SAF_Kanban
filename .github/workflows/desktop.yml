@@ -117,25 +117,23 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Both macOS builds share one runner: hosted macOS runners are often
+          # scarce, so a release waits for one of them instead of two.
+          # Each target is target:label:check, where check runs --version
+          # (only the runner's own architecture can run what it built).
           - os: macos-latest
-            target: aarch64-apple-darwin
-            label: macos-arm64
-            run_check: true
-          - os: macos-latest
-            target: x86_64-apple-darwin
-            label: macos-x64
-            run_check: false
+            name: macos
+            targets: aarch64-apple-darwin:macos-arm64:true x86_64-apple-darwin:macos-x64:false
           - os: ubuntu-latest
-            target: x86_64-unknown-linux-musl
-            label: linux-x64
-            run_check: true
+            name: linux
+            targets: x86_64-unknown-linux-musl:linux-x64:true
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: desktop
-          key: cli-${{ matrix.target }}
+          key: cli-${{ matrix.name }}
 
       - name: Read the version
         id: version
@@ -145,31 +143,35 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Install Linux musl tools
-        if: matrix.target == 'x86_64-unknown-linux-musl'
+        if: matrix.name == 'linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y musl-tools
 
-      - name: Add Rust target
-        run: rustup target add ${{ matrix.target }}
-
-      - name: Build saf-kanban-cli (${{ matrix.label }})
+      - name: Build saf-kanban-cli (${{ matrix.name }})
         shell: bash
         env:
           CC_x86_64_unknown_linux_musl: musl-gcc
+          TARGETS: ${{ matrix.targets }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          cargo build --release --manifest-path desktop/Cargo.toml -p saf-kanban-server --bin saf-kanban-cli --target ${{ matrix.target }}
-          bin="desktop/target/${{ matrix.target }}/release/saf-kanban-cli"
-          if [ "${{ matrix.run_check }}" = "true" ]; then
-            "$bin" --version
-          fi
-          archive="saf-kanban-cli-${{ steps.version.outputs.version }}-${{ matrix.label }}.tar.gz"
-          tar -czf "$archive" -C "desktop/target/${{ matrix.target }}/release" saf-kanban-cli
-          ls -lh "$archive"
+          set -euo pipefail
+          for spec in $TARGETS; do
+            IFS=: read -r target label check <<< "$spec"
+            rustup target add "$target"
+            cargo build --release --manifest-path desktop/Cargo.toml -p saf-kanban-server --bin saf-kanban-cli --target "$target"
+            bin="desktop/target/$target/release/saf-kanban-cli"
+            if [ "$check" = "true" ]; then
+              "$bin" --version
+            fi
+            archive="saf-kanban-cli-$VERSION-$label.tar.gz"
+            tar -czf "$archive" -C "desktop/target/$target/release" saf-kanban-cli
+            ls -lh "$archive"
+          done
 
       - uses: actions/upload-artifact@v7
         with:
-          name: saf-kanban-cli-${{ steps.version.outputs.version }}-${{ matrix.label }}
+          name: saf-kanban-cli-${{ steps.version.outputs.version }}-${{ matrix.name }}
           path: saf-kanban-cli-*.tar.gz
           if-no-files-found: error
 
